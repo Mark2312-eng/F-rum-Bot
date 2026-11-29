@@ -1217,6 +1217,8 @@ async def cmd_help(message: Message) -> None:
         "/chatrole ID КЛЮЧ — назначить роль\n"
         "/removerole ID — снять роль\n"
         "/editcmd КОМАНДА ПРИОРИТЕТ — настроить доступ (80+)\n"
+        "/cmdperms — посмотреть пороги доступа к командам (80+)\\n"
+        "/rolelog — история изменений ролей (80+)\\n"
         "/gm ID on|off — иммунитет участника (80+)\n"
         "/role add ID · /role del ID · /role list — управление модераторами\n\n"
         "🎓 <b>Тестирование и команда</b>\n"
@@ -2042,7 +2044,6 @@ async def main() -> None:
             BotCommand(command="rolelog", description="История изменений ролей"),
             BotCommand(command="rolelist", description="Список ролей группы"),
             BotCommand(command="giverole", description="Назначить роль участнику"),
-            BotCommand(command="cmdperms", description="Просмотр прав на команды"),
             BotCommand(command="gm", description="Управление иммунитетом"),
             BotCommand(command="warn", description="Выдать предупреждение"),
             BotCommand(command="warns", description="Проверить предупреждения"),
