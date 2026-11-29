@@ -27,17 +27,17 @@ COMMANDS = {
     "polls": ("Голосования сообщества", None),
     "contests": ("Конкурсы сообщества", None),
     "myrole": ("Моя системная должность", None),
-    "warn": ("Выдать предупреждение", "moderation"),
-    "mute": ("Ограничить участника", "moderation"),
-    "unmute": ("Снять ограничение", "moderation"),
-    "kick": ("Исключить участника", "moderation"),
-    "ban": ("Заблокировать участника", "moderation"),
-    "unban": ("Снять блокировку", "moderation"),
-    "warns": ("Проверить предупреждения", "moderation"),
-    "warnhistory": ("История предупреждений", "moderation"),
-    "warnlist": ("Список участников с предупреждениями", "moderation"),
-    "modstats": ("Статистика модерации", "moderation"),
-    "modlog": ("Журнал модерации", "moderation"),
+    "warn": ("Выдать предупреждение", "chat_moderation"),
+    "mute": ("Ограничить участника", "chat_moderation"),
+    "unmute": ("Снять ограничение", "chat_moderation"),
+    "kick": ("Исключить участника", "chat_moderation"),
+    "ban": ("Заблокировать участника", "chat_moderation"),
+    "unban": ("Снять блокировку", "chat_moderation"),
+    "warns": ("Проверить предупреждения", "chat_moderation"),
+    "warnhistory": ("История предупреждений", "chat_moderation"),
+    "warnlist": ("Список участников с предупреждениями", "chat_moderation"),
+    "modstats": ("Статистика модерации", "chat_moderation"),
+    "modlog": ("Журнал модерации", "chat_moderation"),
     "reports": ("Очередь жалоб", "reports"),
     "reportclose": ("Закрыть жалобу", "reports"),
     "supportqueue": ("Очередь поддержки", "support"),
@@ -70,17 +70,19 @@ def _role_title(role: str | None) -> str:
         return "Владелец проекта"
     return ROLES.get(role or "", {}).get("title", "Участник сообщества")
 
-def command_is_visible(name: str, role: str | None) -> bool:
+def command_is_visible(name: str, role: str | None, chat_priority: int = 0) -> bool:
     item = COMMANDS.get(name)
     if item is None:
         return False
     permission = item[1]
+    if permission == "chat_moderation":
+        return chat_priority >= 20 or role == "owner" or (role in ROLES and "moderation" in ROLES[role]["permissions"])
     return permission is None or role == "owner" or (
         role in ROLES and permission in ROLES[role]["permissions"]
     )
 
-def visible_commands(role: str | None) -> list[str]:
-    return sorted(name for name in COMMANDS if command_is_visible(name, role))
+def visible_commands(role: str | None, chat_priority: int = 0) -> list[str]:
+    return sorted(name for name in COMMANDS if command_is_visible(name, role, chat_priority))
 
 async def commands_command(message: Message) -> None:
     if not message.from_user:
@@ -91,7 +93,11 @@ async def commands_command(message: Message) -> None:
         f"Должность: <b>{escape(_role_title(role))}</b>",
         "",
     ]
-    visible = visible_commands(role)
+    chat_priority = 0
+    if message.chat.type in {"group", "supergroup"}:
+        from chat_roles import effective_chat_priority
+        chat_priority = await effective_chat_priority(message, _owner_id())
+    visible = visible_commands(role, chat_priority)
     for name in visible:
         description = COMMANDS[name][0]
         lines.append(f"/{name} — {escape(description)}")
