@@ -1,6 +1,6 @@
 # ZENTRIX
 
-**ZENTRIX** — независимый Telegram-бот для модерации сообществ, управления ролями участников, обработки обращений и администрирования Telegram-групп. Проект развивается как самостоятельная платформа и не является частью VISE RUSSIA. Проект построен на Python, aiogram и PostgreSQL.
+**ZENTRIX** — независимый Telegram-бот для модерации сообществ, управления ролями участников, обработки обращений и администрирования Telegram-групп. Проект развивается как самостоятельная платформа. Проект построен на Python, aiogram и PostgreSQL.
 
 Бот объединяет инструменты модерации Telegram-групп, проверку форумных профилей и наказаний, обработку жалоб, систему должностей команды и локальные роли каждой группы. Отдельный отдел контроля качества управляет тестами и проверяет результаты кандидатов; полномочия на создание тестов и просмотр результатов разделены.
 
@@ -65,8 +65,8 @@
 1. Склонируйте репозиторий:
 
    ```bash
-   git clone https://github.com/Mark2312-eng/ZENTRIX.git
-   cd ZENTRIX
+   git clone https://github.com/Mark2312-eng/F-rum-Bot.git
+   cd F-rum-Bot
    ```
 
 2. Создайте виртуальное окружение и установите зависимости:
@@ -185,13 +185,13 @@ GitHub Actions запускает автоматические unit-тесты �
 
 - [CHANGELOG.md](CHANGELOG.md) — подробная история изменений проекта.
 - [RELEASES.md](RELEASES.md) — сводка релизных этапов и статусов публикации.
-- [GitHub Releases](https://github.com/Mark2312-eng/ZENTRIX/releases) — опубликованные бинарные/исходные релизы проекта.
+- [GitHub Releases](https://github.com/Mark2312-eng/F-rum-Bot/releases) — опубликованные бинарные/исходные релизы проекта.
 
 ## Ссылки
 
-- Репозиторий: https://github.com/Mark2312-eng/ZENTRIX
-- Pull Request #34 — переход к форумной модерации: https://github.com/Mark2312-eng/ZENTRIX/pull/34
-- Pull Request #35 — локальные роли и система тестирования: https://github.com/Mark2312-eng/ZENTRIX/pull/35
+- Репозиторий: https://github.com/Mark2312-eng/F-rum-Bot
+- Pull Request #34 — переход к форумной модерации: https://github.com/Mark2312-eng/F-rum-Bot/pull/34
+- Pull Request #35 — локальные роли и система тестирования: https://github.com/Mark2312-eng/F-rum-Bot/pull/35
 - XenForo: https://xenforo.com/
 - Render: https://render.com/
 
