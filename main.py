@@ -1920,7 +1920,6 @@ def create_dispatcher() -> Dispatcher:
     dispatcher.message.register(chat_cmdperms_handler, Command("permissions"))
     dispatcher.message.register(chat_roles_handler, Command("rolelist"))
     dispatcher.message.register(chat_setrole_handler, Command("giverole"))
-    dispatcher.message.register(chat_setrole_handler, Command("setrole"))
     dispatcher.message.register(chat_roles_handler, lambda message: bool(message.text and message.text.strip().lower() == "!rolelist"))
     dispatcher.message.register(chat_cmdperms_handler, lambda message: bool(message.text and message.text.strip().lower() == "!permissions"))
     dispatcher.message.register(chat_setrole_handler, lambda message: bool(message.text and message.text.startswith(("!giverole ", "!setrole "))))
