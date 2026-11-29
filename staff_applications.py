@@ -95,7 +95,7 @@ async def staff_roles_command(message: Message) -> None:
         if key == "registered_user":
             continue
         lines.append(f"• <code>{escape(key)}</code> — {escape(role.title)}")
-    await message.answer("\\n".join(lines), parse_mode="HTML")
+    await message.answer("\n".join(lines), parse_mode="HTML")
 
 async def list_staff_applications_command(message: Message, owner_id: int) -> None:
     if not message.from_user or not await has_permission(message.from_user.id, owner_id, "staff_view"):
