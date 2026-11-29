@@ -35,6 +35,12 @@ class CommunityRewardsParsingTests(unittest.TestCase):
         self.assertIn("42", card)
         self.assertIn("Конкурс #17", card)
 
+    def test_contest_card_displays_selected_vip_reward(self):
+        deadline = datetime(2027, 12, 20, 18, 0, tzinfo=timezone.utc)
+        card = contest_card("Конкурс", "Подарок", deadline, 1, 4, 19, "diamond")
+        self.assertIn("VIP Diamond", card)
+        self.assertIn("30 дней", card)
+
     def test_contest_requires_valid_vip_tier(self):
         with self.assertRaisesRegex(ValueError, "Выберите VIP"):
             parse_contest_input("Конкурс | 2027-12-20T18:00+00:00 | 1 | Приз | platinum")
