@@ -1,4 +1,4 @@
-"""Telegram moderation bot for VISE RUSSIA XenForo community."""
+"""ZENTRIX Telegram moderation and community management bot."""
 
 import asyncio
 import hashlib
@@ -1155,17 +1155,16 @@ async def cmd_start(message: Message) -> None:
         return
 
     await message.answer(
-        "👋 <b>VISE RUSSIA — помощник сообщества</b>\n\n"
-        "Единый центр инструментов для форума и Telegram-групп.\n\n"
-        "<b>Что умеет бот</b>\n"
-        "👤 Находит профили участников на XenForo\n"
-        "🛡 Помогает команде модерировать подключённые группы\n"
-        "📨 Принимает жалобы и ведёт журнал действий\n"
-        "🎓 Поддерживает тестирование и систему локальных ролей\n\n"
-        "<b>Начало работы</b>\n"
-        "Добавьте бота в группу, выдайте необходимые права администратора, "
-        "а затем подключите группу командой /connect от владельца бота.\n\n"
-        "📖 Полный список возможностей: /help",
+        "✦ <b>ZENTRIX</b> · управление Telegram-сообществами\n"
+        "<i>Управляй. Защищай. Развивай.</i>\n\n"
+        "━━━━━━━━━━━━━━━━━━\n"
+        "🛡 <b>Модерация</b> — предупреждения, ограничения, жалобы и журнал действий.\n"
+        "👥 <b>Роли и команда</b> — гибкие права участников и системные должности.\n"
+        "🎓 <b>Тестирование</b> — проверка кандидатов и назначение разрешённых ролей.\n"
+        "💎 <b>Сообщество</b> — VIP, конкурсы, события и поддержка.\n\n"
+        "🚀 <b>Быстрый старт</b>\n"
+        "Добавьте бота в группу и выдайте необходимые права. Затем владелец подключает её командой /connect.\n\n"
+        "📚 Команда /help покажет доступные инструменты. Если команда недоступна, бот сообщит об ограничении доступа.",
         parse_mode="HTML",
         reply_markup=build_main_keyboard(forum_url, is_owner=bool(message.from_user and message.from_user.id == int(os.getenv("OWNER_TELEGRAM_ID", "0") or "0"))),
     )
@@ -1174,8 +1173,8 @@ async def cmd_start(message: Message) -> None:
 async def cmd_help(message: Message) -> None:
     """Show a structured guide to public, moderation, role and test commands."""
     await message.answer(
-        "🛡 <b>F-rum-Bot — справочник команд</b>\n"
-        "<i>Инструменты форума и модерации VISE RUSSIA</i>\n\n"
+        "✦ <b>ZENTRIX — центр команд</b>\n"
+        "<i>Модерация · роли · поддержка · инструменты сообщества</i>\n\n"
         "━━━━━━━━━━━━━━━━━━\n"
         "👤 <b>Форум</b>\n"
         "/profile НИК — открыть профиль участника\n"
@@ -1202,13 +1201,6 @@ async def cmd_help(message: Message) -> None:
         "/chatinfo — информация о группе\n"
         "/rules — правила группы\n"
         "/setrules ТЕКСТ — установить правила (для администраторов)\n"
-        "/cmdperms — список прав команд\\n"
-        "/editcmd КОМАНДА ПРИОРИТЕТ — изменить доступ\\n"
-        "/roles — список ролей\\n"
-        "/newrole НАЗВАНИЕ ПРИОРИТЕТ — создать роль\\n"
-        "/chatrole ID РОЛЬ — назначить роль\\n"
-        "/removerole ID — снять роль\\n"
-        "/cmdperms — список порогов доступа к командам\\n"
         "⚙️ <b>Настройки и обращения</b>\n"
         "/settings — антифлуд и политика ссылок\n"
         "/report ПРИЧИНА — пожаловаться (ответом на сообщение)\n"
@@ -1225,6 +1217,8 @@ async def cmd_help(message: Message) -> None:
         "/chatrole ID КЛЮЧ — назначить роль\n"
         "/removerole ID — снять роль\n"
         "/editcmd КОМАНДА ПРИОРИТЕТ — настроить доступ (80+)\n"
+        "/cmdperms — посмотреть пороги доступа к командам (80+)\n"
+        "/rolelog — история изменений ролей (80+)\n"
         "/gm ID on|off — иммунитет участника (80+)\n"
         "/role add ID · /role del ID · /role list — управление модераторами\n\n"
         "🎓 <b>Тестирование и команда</b>\n"
@@ -1237,6 +1231,24 @@ async def cmd_help(message: Message) -> None:
         "/stafflog · /rolehelp — журнал и справка\n"
         "/syshealth — диагностика (технические роли)\n"
         "/reporthelp — регламент поддержки\n\n"
+        "🎉 <b>Сообщество</b>\n"
+        "/eventcreate НАЗВАНИЕ | ДАТА_С_ЧАСОВЫМ_ПОЯСОМ | ОПИСАНИЕ — создать мероприятие\n"
+        "/events — список мероприятий и запись\n"
+        "/pollcreate ВОПРОС | ВАРИАНТ 1 | ВАРИАНТ 2 — создать голосование\n"
+        "/polls — список голосований\n"
+        "/contestcreate НАЗВАНИЕ | ДАТА_С_ЧАСОВЫМ_ПОЯСОМ | ПОБЕДИТЕЛИ | ПРИЗ | silver/gold/diamond — создать конкурс\n"
+        "/contests — активные конкурсы\n"
+        "/contestdraw ID — подвести итоги конкурса\n"
+        "/promocreate КОД БАЛЛЫ КОЛИЧЕСТВО_АКТИВАЦИЙ — создать промокод\n"
+        "/promo КОД — активировать промокод\n"
+        "/daily · /points · /leaderboard · /achievements — баллы и достижения\n\n"
+        "🎧 <b>Поддержка</b>\n"
+        "/support — создать обращение в личном чате\n"
+        "/supportqueue — очередь обращений (сотрудники поддержки)\n"
+        "/supportreply ID ТЕКСТ — ответить пользователю\n"
+        "/supportclose ID — закрыть обращение\n"
+        "/stop — отключить рассылки\n"
+        "/withdraw_consent — отозвать согласие и удалить запись\n\n"
         "⭐ <b>VIP</b>\n"
         "/vip — магазин VIP Silver / Gold / Diamond\n"
         "/vipstatus — уровень и срок действия\n"
@@ -1817,6 +1829,19 @@ async def chat_gm_handler(message: Message) -> None:
     await gm_command(message, owner_id)
 
 
+async def unavailable_command_handler(message: Message) -> None:
+    """Explain when a command is unknown, unavailable, or restricted."""
+    if not message.text or not message.text.lstrip().startswith("/"):
+        return
+    command = message.text.lstrip().split(maxsplit=1)[0]
+    await message.answer(
+        "🔒 <b>Команда недоступна</b>\n\n"
+        f"Команда <code>{escape(command)}</code> не найдена или доступ к ней ограничен.\n"
+        "Проверьте написание команды и свою роль. Список доступных функций: /help",
+        parse_mode="HTML",
+    )
+
+
 def create_dispatcher() -> Dispatcher:
     """Configure the moderation-first Telegram dispatcher."""
     dispatcher = Dispatcher()
@@ -1908,7 +1933,6 @@ def create_dispatcher() -> Dispatcher:
     dispatcher.message.register(chat_cmdperms_handler, Command("permissions"))
     dispatcher.message.register(chat_roles_handler, Command("rolelist"))
     dispatcher.message.register(chat_setrole_handler, Command("giverole"))
-    dispatcher.message.register(chat_setrole_handler, Command("setrole"))
     dispatcher.message.register(chat_roles_handler, lambda message: bool(message.text and message.text.strip().lower() == "!rolelist"))
     dispatcher.message.register(chat_cmdperms_handler, lambda message: bool(message.text and message.text.strip().lower() == "!permissions"))
     dispatcher.message.register(chat_setrole_handler, lambda message: bool(message.text and message.text.startswith(("!giverole ", "!setrole "))))
@@ -1926,6 +1950,8 @@ def create_dispatcher() -> Dispatcher:
     dispatcher.callback_query.register(test_answer_callback, F.data.startswith("testq:"))
     dispatcher.message.register(button_input_handler, lambda message: bool(message.from_user and has_pending_input(message.chat.id, message.from_user.id)))
     dispatcher.message.register(group_join_handler, F.new_chat_members)
+    # Catch unknown slash commands before the catch-all moderation message handler.
+    dispatcher.message.register(unavailable_command_handler, lambda message: bool(message.text and message.text.lstrip().startswith("/")))
     dispatcher.message.register(group_moderation_handler)
     dispatcher.callback_query.register(cmd_menu_callback, F.data == "owner_panel")
     dispatcher.callback_query.register(cmd_menu_callback, F.data.startswith("menu:"))
@@ -2036,7 +2062,6 @@ async def main() -> None:
             BotCommand(command="rolelog", description="История изменений ролей"),
             BotCommand(command="rolelist", description="Список ролей группы"),
             BotCommand(command="giverole", description="Назначить роль участнику"),
-            BotCommand(command="cmdperms", description="Просмотр прав на команды"),
             BotCommand(command="gm", description="Управление иммунитетом"),
             BotCommand(command="warn", description="Выдать предупреждение"),
             BotCommand(command="warns", description="Проверить предупреждения"),

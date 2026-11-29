@@ -6,6 +6,7 @@ from unittest.mock import AsyncMock, MagicMock
 import aiohttp
 from aiohttp import web
 
+from advanced_moderation import role_command
 from moderation import (
     _flood_notice_times,
     _message_times,
@@ -34,6 +35,8 @@ from main import (
     has_pending_input,
     pop_pending_input,
     set_pending_input,
+    unavailable_command_handler,
+    cmd_help,
 )
 
 
@@ -456,6 +459,80 @@ class PanelRoleAuthorizationTests(unittest.IsolatedAsyncioTestCase):
         get_pool.assert_not_called()
 
 
+
+
+class HelpCommandCoverageTests(unittest.IsolatedAsyncioTestCase):
+    async def test_help_lists_community_and_support_commands(self):
+        message = MagicMock()
+        message.answer = AsyncMock()
+
+        await cmd_help(message)
+
+        message.answer.assert_awaited_once()
+        response = message.answer.await_args.args[0]
+        for command in (
+            "/eventcreate", "/events", "/pollcreate", "/polls",
+            "/contestcreate", "/contests", "/contestdraw",
+            "/promocreate", "/promo", "/daily", "/points",
+            "/leaderboard", "/achievements", "/support",
+            "/supportqueue", "/supportreply", "/supportclose",
+            "/stop", "/withdraw_consent",
+        ):
+            with self.subTest(command=command):
+                self.assertIn(command, response)
+
+
+class AdvancedModerationRoleListTests(unittest.IsolatedAsyncioTestCase):
+    async def test_role_list_uses_real_line_breaks(self):
+        from unittest.mock import patch
+
+        message = MagicMock()
+        message.chat.id = -100123
+        message.from_user.id = 42
+        message.text = "/role list"
+        message.answer = AsyncMock()
+        message.reply = AsyncMock()
+        bot = MagicMock()
+
+        with patch("advanced_moderation._allowed", new=AsyncMock(return_value=True)):
+            with patch("chat_roles.effective_chat_priority", new=AsyncMock(return_value=80)):
+                with patch(
+                    "advanced_moderation.database.list_chat_member_roles",
+                    new=AsyncMock(return_value=[
+                        {"user_id": 77, "title": "Helper", "priority": 20}
+                    ]),
+                ):
+                    await role_command(message, bot, 1)
+
+        message.answer.assert_awaited_once()
+        response = message.answer.await_args.args[0]
+        self.assertIn("\n", response)
+        self.assertNotIn("\\n", response)
+
+
+class UnavailableCommandHandlerTests(unittest.IsolatedAsyncioTestCase):
+    async def test_unknown_command_gets_restricted_or_not_found_explanation(self):
+        message = MagicMock()
+        message.text = "/NOT_A_COMMAND@ZENTRIXBot"
+        message.answer = AsyncMock()
+
+        await unavailable_command_handler(message)
+
+        message.answer.assert_awaited_once()
+        response = message.answer.await_args.args[0]
+        self.assertIn("Команда недоступна", response)
+        self.assertIn("/NOT_A_COMMAND@ZENTRIXBot", response)
+        self.assertIn("/help", response)
+        self.assertEqual(message.answer.await_args.kwargs["parse_mode"], "HTML")
+
+    async def test_non_slash_message_is_ignored(self):
+        message = MagicMock()
+        message.text = "обычное сообщение"
+        message.answer = AsyncMock()
+
+        await unavailable_command_handler(message)
+
+        message.answer.assert_not_awaited()
 
 
 if __name__ == "__main__":
