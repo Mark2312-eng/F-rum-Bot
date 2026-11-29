@@ -6,7 +6,7 @@ from html import escape
 
 from aiogram.types import Message
 
-from system_roles import ROLES, get_role, has_permission
+from system_roles import ROLES, get_role
 
 # This directory documents real handlers already wired into the bot. It does not
 # grant permissions: every protected handler continues to enforce its own checks.
@@ -96,7 +96,7 @@ async def commands_command(message: Message) -> None:
         description = COMMANDS[name][0]
         lines.append(f"/{name} — {escape(description)}")
     lines.extend(["", "Подробная справка: /commandinfo НАЗВАНИЕ"])
-    await message.answer("\\n".join(lines), parse_mode="HTML")
+    await message.answer("\n".join(lines), parse_mode="HTML")
 
 async def roleinfo_command(message: Message) -> None:
     if not message.from_user:
@@ -112,9 +112,9 @@ async def roleinfo_command(message: Message) -> None:
         if role == "owner":
             permissions = ["Все системные разрешения"]
         await message.answer(
-            f"🎭 <b>{escape(title)}</b>\\n"
-            f"Ключ: <code>{escape(role or 'registered_user')}</code>\\n"
-            f"Уровень: <b>{100 if role == 'owner' else ROLES.get(role or '', {}).get('rank', 0)}</b>\\n"
+            f"🎭 <b>{escape(title)}</b>\n"
+            f"Ключ: <code>{escape(role or 'registered_user')}</code>\n"
+            f"Уровень: <b>{100 if role == 'owner' else ROLES.get(role or '', {}).get('rank', 0)}</b>\n"
             f"Разрешения: <code>{escape(', '.join(permissions) or 'базовые команды')}</code>",
             parse_mode="HTML",
         )
@@ -125,9 +125,9 @@ async def roleinfo_command(message: Message) -> None:
     role = "owner" if requested in {"owner", "project_owner"} else requested
     permissions = sorted(ROLES.get(role, {}).get("permissions", set()))
     await message.answer(
-        f"🎭 <b>{escape(_role_title(role))}</b>\\n"
-        f"Ключ: <code>{escape(role)}</code>\\n"
-        f"Уровень: <b>{100 if role == 'owner' else ROLES[role]['rank']}</b>\\n"
+        f"🎭 <b>{escape(_role_title(role))}</b>\n"
+        f"Ключ: <code>{escape(role)}</code>\n"
+        f"Уровень: <b>{100 if role == 'owner' else ROLES[role]['rank']}</b>\n"
         f"Разрешения: <code>{escape(', '.join(permissions) or 'базовые команды')}</code>",
         parse_mode="HTML",
     )
@@ -142,7 +142,7 @@ async def mypermissions_command(message: Message) -> None:
     else:
         text = ", ".join(permissions) if permissions else "Дополнительных системных разрешений нет."
     await message.answer(
-        f"🔐 <b>Ваши разрешения</b>\\nДолжность: <b>{escape(_role_title(role))}</b>\\n{escape(text)}",
+        f"🔐 <b>Ваши разрешения</b>\nДолжность: <b>{escape(_role_title(role))}</b>\n{escape(text)}",
         parse_mode="HTML",
     )
 
@@ -159,6 +159,6 @@ async def commandinfo_command(message: Message) -> None:
     permission = item[1]
     requirement = "Доступна всем" if permission is None else f"Требуется разрешение: {permission}"
     await message.answer(
-        f"ℹ️ <b>/{escape(name)}</b>\\n{escape(item[0])}\\n{escape(requirement)}",
+        f"ℹ️ <b>/{escape(name)}</b>\n{escape(item[0])}\n{escape(requirement)}",
         parse_mode="HTML",
     )
