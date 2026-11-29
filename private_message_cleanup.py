@@ -3,6 +3,7 @@ import asyncio
 import logging
 
 from aiogram.client.session.middlewares.base import BaseRequestMiddleware
+from aiogram.methods import DeleteMessage
 from aiogram.types import Message
 
 LOGGER = logging.getLogger(__name__)
@@ -16,6 +17,8 @@ class PrivateChatMessageCleanup(BaseRequestMiddleware):
         self._locks: dict[int, asyncio.Lock] = {}
 
     async def __call__(self, make_request, bot, method):
+        if isinstance(method, DeleteMessage):
+            return await make_request(bot, method)
         chat_id = getattr(method, "chat_id", None)
         if not isinstance(chat_id, int) or chat_id <= 0:
             return await make_request(bot, method)
