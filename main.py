@@ -1,4 +1,4 @@
-"""Telegram moderation bot for VISE RUSSIA XenForo community."""
+"""ZENTRIX Telegram moderation and community management bot."""
 
 import asyncio
 import hashlib
@@ -1155,17 +1155,16 @@ async def cmd_start(message: Message) -> None:
         return
 
     await message.answer(
-        "👋 <b>VISE RUSSIA — помощник сообщества</b>\n\n"
-        "Единый центр инструментов для форума и Telegram-групп.\n\n"
-        "<b>Что умеет бот</b>\n"
-        "👤 Находит профили участников на XenForo\n"
-        "🛡 Помогает команде модерировать подключённые группы\n"
-        "📨 Принимает жалобы и ведёт журнал действий\n"
-        "🎓 Поддерживает тестирование и систему локальных ролей\n\n"
-        "<b>Начало работы</b>\n"
-        "Добавьте бота в группу, выдайте необходимые права администратора, "
-        "а затем подключите группу командой /connect от владельца бота.\n\n"
-        "📖 Полный список возможностей: /help",
+        "✦ <b>ZENTRIX</b> · управление Telegram-сообществами\n"
+        "<i>Управляй. Защищай. Развивай.</i>\n\n"
+        "━━━━━━━━━━━━━━━━━━\n"
+        "🛡 <b>Модерация</b> — предупреждения, ограничения, жалобы и журнал действий.\n"
+        "👥 <b>Роли и команда</b> — гибкие права участников и системные должности.\n"
+        "🎓 <b>Тестирование</b> — проверка кандидатов и назначение разрешённых ролей.\n"
+        "💎 <b>Сообщество</b> — VIP, конкурсы, события и поддержка.\n\n"
+        "🚀 <b>Быстрый старт</b>\n"
+        "Добавьте бота в группу и выдайте необходимые права. Затем владелец подключает её командой /connect.\n\n"
+        "📚 Команда /help покажет доступные инструменты. Если команда недоступна, бот сообщит об ограничении доступа.",
         parse_mode="HTML",
         reply_markup=build_main_keyboard(forum_url, is_owner=bool(message.from_user and message.from_user.id == int(os.getenv("OWNER_TELEGRAM_ID", "0") or "0"))),
     )
@@ -1174,8 +1173,8 @@ async def cmd_start(message: Message) -> None:
 async def cmd_help(message: Message) -> None:
     """Show a structured guide to public, moderation, role and test commands."""
     await message.answer(
-        "🛡 <b>F-rum-Bot — справочник команд</b>\n"
-        "<i>Инструменты форума и модерации VISE RUSSIA</i>\n\n"
+        "✦ <b>ZENTRIX — центр команд</b>\n"
+        "<i>Модерация · роли · поддержка · инструменты сообщества</i>\n\n"
         "━━━━━━━━━━━━━━━━━━\n"
         "👤 <b>Форум</b>\n"
         "/profile НИК — открыть профиль участника\n"
@@ -1817,6 +1816,19 @@ async def chat_gm_handler(message: Message) -> None:
     await gm_command(message, owner_id)
 
 
+async def unavailable_command_handler(message: Message) -> None:
+    """Explain when a command is unknown, unavailable, or restricted."""
+    if not message.text or not message.text.lstrip().startswith("/"):
+        return
+    command = message.text.lstrip().split(maxsplit=1)[0]
+    await message.answer(
+        "🔒 <b>Команда недоступна</b>\\n\\n"
+        f"Команда <code>{escape(command)}</code> не найдена или доступ к ней ограничен.\\n"
+        "Проверьте написание команды и свою роль. Список доступных функций: /help",
+        parse_mode="HTML",
+    )
+
+
 def create_dispatcher() -> Dispatcher:
     """Configure the moderation-first Telegram dispatcher."""
     dispatcher = Dispatcher()
@@ -1932,6 +1944,7 @@ def create_dispatcher() -> Dispatcher:
     dispatcher.callback_query.register(cmd_menu_callback, F.data.startswith("owner:"))
     dispatcher.callback_query.register(cmd_menu_callback, F.data == "input:cancel")
     dispatcher.callback_query.register(group_setting_callback, F.data.startswith("cfg:"))
+    dispatcher.message.register(unavailable_command_handler, lambda message: bool(message.text and message.text.lstrip().startswith("/")))
     return dispatcher
 
 
