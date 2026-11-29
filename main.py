@@ -34,7 +34,7 @@ from privacy_broadcast import ensure_privacy_schema, has_consent, has_subscripti
 from vip_stars import TIERS, ensure_vip_schema, register_vip_handlers, tier_price
 from vip_admin import ensure_vip_admin_schema, register_vip_admin_handlers
 from community_events import ensure_events_schema, register_events_poll_handlers
-from community_rewards import ensure_community_rewards_schema, register_community_rewards_handlers
+from community_rewards import ensure_community_rewards_schema, expired_contest_cleanup_loop, register_community_rewards_handlers
 from community_owner import register_community_owner_handlers
 from panel_security import SlidingWindowLimiter, TelegramLoginReplayGuard
 from private_message_cleanup import PrivateChatMessageCleanup
@@ -1952,6 +1952,7 @@ async def main() -> None:
     dispatcher = create_dispatcher()
     runner: web.AppRunner | None = None
     polling_lock_connection: asyncpg.Connection | None = None
+    contest_cleanup_task: asyncio.Task | None = None
 
     try:
         await database.connect()
@@ -1964,6 +1965,7 @@ async def main() -> None:
         LOGGER.info("PostgreSQL connection established; support schema ready")
         runner = await start_web_server(port, bot)
         polling_lock_connection = await acquire_telegram_polling_lock()
+        contest_cleanup_task = asyncio.create_task(expired_contest_cleanup_loop(bot))
         await bot.delete_webhook(drop_pending_updates=True)
         await bot.set_my_commands([
             BotCommand(command="start", description="Открыть главное меню"),
@@ -2056,6 +2058,12 @@ async def main() -> None:
         ])
         await dispatcher.start_polling(bot)
     finally:
+        if contest_cleanup_task is not None:
+            contest_cleanup_task.cancel()
+            try:
+                await contest_cleanup_task
+            except asyncio.CancelledError:
+                pass
         if runner is not None:
             await runner.cleanup()
         if polling_lock_connection is not None:
