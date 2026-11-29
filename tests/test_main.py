@@ -36,6 +36,7 @@ from main import (
     pop_pending_input,
     set_pending_input,
     unavailable_command_handler,
+    cmd_help,
 )
 
 
@@ -458,6 +459,27 @@ class PanelRoleAuthorizationTests(unittest.IsolatedAsyncioTestCase):
         get_pool.assert_not_called()
 
 
+
+
+class HelpCommandCoverageTests(unittest.IsolatedAsyncioTestCase):
+    async def test_help_lists_community_and_support_commands(self):
+        message = MagicMock()
+        message.answer = AsyncMock()
+
+        await cmd_help(message)
+
+        message.answer.assert_awaited_once()
+        response = message.answer.await_args.args[0]
+        for command in (
+            "/eventcreate", "/events", "/pollcreate", "/polls",
+            "/contestcreate", "/contests", "/contestdraw",
+            "/promocreate", "/promo", "/daily", "/points",
+            "/leaderboard", "/achievements", "/support",
+            "/supportqueue", "/supportreply", "/supportclose",
+            "/stop", "/withdraw_consent",
+        ):
+            with self.subTest(command=command):
+                self.assertIn(command, response)
 
 
 class AdvancedModerationRoleListTests(unittest.IsolatedAsyncioTestCase):
