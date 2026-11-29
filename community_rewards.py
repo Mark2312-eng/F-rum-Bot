@@ -9,6 +9,7 @@ from html import escape
 from aiogram import Dispatcher, F
 from aiogram.filters import Command
 from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message
+from aiogram.exceptions import TelegramBadRequest
 
 from database import database
 from vip_stars import TIERS
@@ -415,17 +416,18 @@ async def delete_expired_contest_posts(bot, *, batch_size: int = 100) -> int:
     for row in rows:
         try:
             await bot.delete_message(int(row["chat_id"]), int(row["message_id"]))
-        except Exception:
-            # The post may already be deleted or Telegram may have removed it.
-            # Mark it handled to avoid retrying a permanently unavailable message.
-            pass
+        except TelegramBadRequest as exc:
+            # A missing/expired Telegram message cannot be deleted again.
+            if "message to delete not found" not in str(exc).lower():
+                raise
+        else:
+            deleted += 1
         async with pool.acquire() as conn:
             await conn.execute("""
                 UPDATE community_contests
                 SET message_deleted_at=NOW()
                 WHERE id=$1 AND message_deleted_at IS NULL
             """, int(row["id"]))
-        deleted += 1
     return deleted
 
 
