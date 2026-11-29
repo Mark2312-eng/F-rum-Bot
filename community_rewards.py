@@ -102,6 +102,8 @@ async def ensure_community_rewards_schema() -> None:
                     drawn_at TIMESTAMPTZ
                 );
                 ALTER TABLE community_contests ADD COLUMN IF NOT EXISTS vip_tier TEXT;
+                ALTER TABLE community_contests ADD COLUMN IF NOT EXISTS message_id BIGINT;
+                ALTER TABLE community_contests ADD COLUMN IF NOT EXISTS message_deleted_at TIMESTAMPTZ;
                 UPDATE community_contests SET vip_tier='silver' WHERE vip_tier IS NULL;
                 CREATE INDEX IF NOT EXISTS community_contests_chat_idx
                     ON community_contests (chat_id, status, ends_at);
@@ -220,10 +222,15 @@ async def create_contest_command(message: Message) -> None:
                 (chat_id, created_by, title, prize, ends_at, winner_count, vip_tier)
             VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id
         """, message.chat.id, message.from_user.id, title, prize, ends_at, winners, vip_tier)
-    await message.answer(
+    published = await message.answer(
         contest_card(title, prize, ends_at, winners, 0, contest_id, vip_tier),
         parse_mode="HTML", reply_markup=contest_keyboard(contest_id),
     )
+    async with database._require_pool().acquire() as conn:
+        await conn.execute(
+            "UPDATE community_contests SET message_id=$2 WHERE id=$1",
+            contest_id, published.message_id,
+        )
 
 
 async def list_contests_command(message: Message) -> None:
@@ -388,6 +395,56 @@ async def draw_contest_command(message: Message) -> None:
         + "\n\nVIP автоматически выдан каждому победителю на 30 дней и записан в журнал.",
         parse_mode="HTML",
     )
+
+
+
+async def delete_expired_contest_posts(bot, *, batch_size: int = 100) -> int:
+    """Delete published giveaway posts after their deadlines; leave draw state untouched."""
+    pool = database._require_pool()
+    async with pool.acquire() as conn:
+        rows = await conn.fetch("""
+            SELECT id,chat_id,message_id FROM community_contests
+            WHERE ends_at <= NOW()
+              AND message_id IS NOT NULL
+              AND message_deleted_at IS NULL
+              AND status <> 'cancelled'
+            ORDER BY ends_at ASC
+            LIMIT $1
+        """, batch_size)
+    deleted = 0
+    for row in rows:
+        try:
+            await bot.delete_message(int(row["chat_id"]), int(row["message_id"]))
+        except Exception:
+            # The post may already be deleted or Telegram may have removed it.
+            # Mark it handled to avoid retrying a permanently unavailable message.
+            pass
+        async with pool.acquire() as conn:
+            await conn.execute("""
+                UPDATE community_contests
+                SET message_deleted_at=NOW()
+                WHERE id=$1 AND message_deleted_at IS NULL
+            """, int(row["id"]))
+        deleted += 1
+    return deleted
+
+
+async def expired_contest_cleanup_loop(bot, *, interval_seconds: int = 30) -> None:
+    """Periodically remove expired giveaway posts from their original groups."""
+    import asyncio
+    import logging
+
+    logger = logging.getLogger(__name__)
+    while True:
+        try:
+            count = await delete_expired_contest_posts(bot)
+            if count:
+                logger.info("Removed %s expired contest posts", count)
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            logger.exception("Expired contest cleanup failed")
+        await asyncio.sleep(interval_seconds)
 
 
 async def create_promo_command(message: Message) -> None:
