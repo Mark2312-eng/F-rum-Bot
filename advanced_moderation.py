@@ -186,7 +186,7 @@ async def role_command(message: Message, bot: Bot, owner_id: int) -> None:
             )
         else:
             lines.append("Назначенных ролей пока нет.")
-        await message.answer("\\n".join(lines), parse_mode="HTML")
+        await message.answer("\n".join(lines), parse_mode="HTML")
         return
 
     if len(parts) != 3 or parts[1].lower() not in {"add", "del"} or not parts[2].isdigit():
