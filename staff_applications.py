@@ -98,13 +98,16 @@ async def staff_roles_command(message: Message) -> None:
     await message.answer("\n".join(lines), parse_mode="HTML")
 
 async def list_staff_applications_command(message: Message, owner_id: int) -> None:
+    if message.chat.type != "private":
+        await message.reply("Очередь заявок доступна только в личном чате с ботом.")
+        return
     if not message.from_user or not await has_permission(message.from_user.id, owner_id, "staff_view"):
         await message.answer("⛔ Просматривать заявки могут сотрудники с правом просмотра состава.")
         return
     rows = await database._require_pool().fetch(
         """SELECT id, user_id, requested_role, application_text, created_at
            FROM staff_applications WHERE status = 'pending'
-           ORDER BY created_at ASC LIMIT 20"""
+           ORDER BY created_at ASC LIMIT 5"""
     )
     if not rows:
         await message.answer("📭 Новых заявок нет.")
@@ -116,7 +119,7 @@ async def list_staff_applications_command(message: Message, owner_id: int) -> No
         submitted = row["created_at"].strftime("%d.%m.%Y %H:%M UTC")
         lines.append(
             f"\n<b>#{row['id']}</b> · <code>{row['user_id']}</code> · {escape(title)}\n"
-            f"{escape(row['application_text'][:500])}\n"
+            f"{escape(row['application_text'][:220])}\n"
             f"<i>{submitted}</i>\n"
             f"/applicationapprove {row['id']} · /applicationreject {row['id']} причина"
         )
@@ -124,6 +127,9 @@ async def list_staff_applications_command(message: Message, owner_id: int) -> No
 
 
 async def approve_staff_application_command(message: Message, owner_id: int) -> None:
+    if message.chat.type != "private":
+        await message.reply("Рассмотрение заявок доступно только в личном чате с ботом.")
+        return
     if not message.from_user or not await has_permission(message.from_user.id, owner_id, "staff_manage"):
         await message.answer("⛔ Для одобрения заявок требуется право управления персоналом.")
         return
@@ -180,6 +186,9 @@ async def approve_staff_application_command(message: Message, owner_id: int) -> 
 
 
 async def reject_staff_application_command(message: Message, owner_id: int) -> None:
+    if message.chat.type != "private":
+        await message.reply("Рассмотрение заявок доступно только в личном чате с ботом.")
+        return
     if not message.from_user or not await has_permission(message.from_user.id, owner_id, "staff_manage"):
         await message.answer("⛔ Для отклонения заявок требуется право управления персоналом.")
         return
