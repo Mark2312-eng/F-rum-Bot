@@ -1229,6 +1229,7 @@ async def cmd_help(message: Message) -> None:
         "/sendtest ID ТЕСТА — отправить приглашение\n"
         "/testresults ID — посмотреть результаты\n"
         "/myrole · /staff · /staffinfo ID — информация о команде\n"
+        "/staffroles — список должностей для заявки\n"
         "/apply КЛЮЧ | ТЕКСТ — подать заявку в команду (личный чат)\n"
         "/applications — очередь заявок\n"
         "/applicationapprove ID · /applicationreject ID ПРИЧИНА — решение по заявке\n"
@@ -2030,6 +2031,7 @@ async def main() -> None:
             BotCommand(command="vipcode", description="Активировать VIP-промокод"),
             BotCommand(command="vipcodes", description="Список VIP-промокодов (владелец)"),
             BotCommand(command="vipcodedisable", description="Отключить VIP-промокод"),
+            BotCommand(command="staffroles", description="Список должностей ZENTRIX"),
             BotCommand(command="apply", description="Подать заявку в команду"),
             BotCommand(command="applications", description="Очередь заявок (персонал)"),
             BotCommand(command="applicationapprove", description="Одобрить заявку (персонал)"),
