@@ -214,3 +214,13 @@ a:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-of
 .command-row:hover{transform:translateX(3px);border-color:#46658b}
 @media(max-width:760px){.hero:after{width:260px;height:260px;right:-150px;top:20px}.reveal-motion{transform:translateY(14px)}}
 @media(prefers-reduced-motion:reduce){.reveal-motion{opacity:1!important;transform:none!important}}
+
+
+/* Clear section navigation and icon labels */
+.desktop-nav{gap:clamp(9px,1.35vw,20px);align-items:center}
+.desktop-nav a{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.desktop-nav a:hover{color:#c5bdff}
+.mobile-nav nav{display:grid;gap:4px}
+.mobile-nav nav a{display:flex;align-items:center;gap:8px;padding:11px 12px;border-radius:9px}
+.mobile-nav nav a:hover{background:#171d2d;color:#c5bdff}
+@media(max-width:980px){.desktop-nav{display:none}.mobile-nav{display:block}}
