@@ -109,6 +109,21 @@ def _owner(message: Message) -> bool:
     return bool(message.from_user and owner_id > 0 and message.from_user.id == owner_id)
 
 
+def _is_pending_event_message(message: Message) -> bool:
+    """Only consume text when the owner is entering event details.
+
+    Keep regular slash-commands available even while an event draft is pending;
+    /cancel is the sole command intentionally handled by the pending flow.
+    """
+    if not message.text or not message.from_user or not _owner(message):
+        return False
+    key = (message.chat.id, message.from_user.id)
+    if key not in _PENDING_EVENTS:
+        return False
+    command = message.text.strip().split(maxsplit=1)[0].split("@", 1)[0].lower()
+    return not command.startswith("/") or command == "/cancel"
+
+
 async def _save_event(message: Message, raw: str) -> None:
     title, starts_at, description = parse_event_input(raw)
     if database.pool is None:
@@ -330,7 +345,7 @@ async def poll_vote_callback(callback: CallbackQuery) -> None:
 
 def register_events_poll_handlers(dispatcher: Dispatcher) -> None:
     dispatcher.message.register(create_event_command, Command("eventcreate"))
-    dispatcher.message.register(pending_event_message, F.text)
+    dispatcher.message.register(pending_event_message, _is_pending_event_message)
     dispatcher.message.register(list_events_command, Command("events", ignore_case=True))
     dispatcher.message.register(create_poll_command, Command("pollcreate"))
     dispatcher.message.register(list_polls_command, Command("polls"))
