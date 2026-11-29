@@ -34,6 +34,7 @@ from main import (
     has_pending_input,
     pop_pending_input,
     set_pending_input,
+    unavailable_command_handler,
 )
 
 
@@ -456,6 +457,31 @@ class PanelRoleAuthorizationTests(unittest.IsolatedAsyncioTestCase):
         get_pool.assert_not_called()
 
 
+
+
+class UnavailableCommandHandlerTests(unittest.IsolatedAsyncioTestCase):
+    async def test_unknown_command_gets_restricted_or_not_found_explanation(self):
+        message = MagicMock()
+        message.text = "/NOT_A_COMMAND@ZENTRIXBot"
+        message.answer = AsyncMock()
+
+        await unavailable_command_handler(message)
+
+        message.answer.assert_awaited_once()
+        response = message.answer.await_args.args[0]
+        self.assertIn("Команда недоступна", response)
+        self.assertIn("/NOT_A_COMMAND@ZENTRIXBot", response)
+        self.assertIn("/help", response)
+        self.assertEqual(message.answer.await_args.kwargs["parse_mode"], "HTML")
+
+    async def test_non_slash_message_is_ignored(self):
+        message = MagicMock()
+        message.text = "обычное сообщение"
+        message.answer = AsyncMock()
+
+        await unavailable_command_handler(message)
+
+        message.answer.assert_not_awaited()
 
 
 if __name__ == "__main__":
