@@ -167,7 +167,12 @@ async def pending_event_message(message: Message) -> None:
     except (ValueError, RuntimeError) as exc:
         await message.answer(f"⚠️ {escape(str(exc))}\nПопробуйте ещё раз или отправьте /cancel.")
         return
+    except Exception:
+        LOGGER.exception("Could not create community event from pending input")
+        await message.answer("⚠️ Не удалось создать мероприятие из-за ошибки сервера. Попробуйте позже или отправьте /cancel.")
+        return
     _PENDING_EVENTS.pop(key, None)
+
 
 async def list_events_command(message: Message) -> None:
     async with database.pool.acquire() as conn:
