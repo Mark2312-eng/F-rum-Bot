@@ -76,7 +76,8 @@ def command_is_visible(name: str, role: str | None, chat_priority: int = 0) -> b
         return False
     permission = item[1]
     if permission == "chat_moderation":
-        return chat_priority >= 20 or role == "owner" or (role in ROLES and "moderation" in ROLES[role]["permissions"])
+        threshold = 40 if name in {"ban", "unban"} else 20
+        return chat_priority >= threshold or role == "owner" or (role in ROLES and "moderation" in ROLES[role]["permissions"])
     return permission is None or role == "owner" or (
         role in ROLES and permission in ROLES[role]["permissions"]
     )
