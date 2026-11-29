@@ -142,10 +142,14 @@ async def _pending_message(message: Message) -> None:
                     VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id
                 """, chat_id, message.from_user.id, title, prize, ends_at, winners, vip_tier)
             keyboard = contest_keyboard(contest_id)
-            await message.bot.send_message(
+            published = await message.bot.send_message(
                 chat_id,
                 contest_card(title, prize, ends_at, winners, 0, contest_id, vip_tier),
                 parse_mode="HTML", reply_markup=keyboard,
+            )
+            await database._require_pool().execute(
+                "UPDATE community_contests SET message_id=$2 WHERE id=$1",
+                contest_id, published.message_id,
             )
             await message.answer(f"✅ Конкурс #{contest_id} создан и опубликован.", reply_markup=_menu())
         else:
