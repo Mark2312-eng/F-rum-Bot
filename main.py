@@ -1822,8 +1822,8 @@ async def unavailable_command_handler(message: Message) -> None:
         return
     command = message.text.lstrip().split(maxsplit=1)[0]
     await message.answer(
-        "🔒 <b>Команда недоступна</b>\\n\\n"
-        f"Команда <code>{escape(command)}</code> не найдена или доступ к ней ограничен.\\n"
+        "🔒 <b>Команда недоступна</b>\n\n"
+        f"Команда <code>{escape(command)}</code> не найдена или доступ к ней ограничен.\n"
         "Проверьте написание команды и свою роль. Список доступных функций: /help",
         parse_mode="HTML",
     )
