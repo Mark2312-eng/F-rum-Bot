@@ -108,7 +108,7 @@ async def create_vip_promo_command(message: Message) -> None:
             """INSERT INTO bot_vip_promo_codes
                (code, tier, duration_days, max_uses, expires_at, created_by)
                VALUES ($1, $2, $3, $4,
-                       CASE WHEN $5 = 0 THEN NULL ELSE NOW() + ($5 * INTERVAL '1 day') END,
+                       CASE WHEN $5::integer = 0 THEN NULL ELSE NOW() + ($5::integer * INTERVAL '1 day') END,
                        $6)""",
             code, tier, days, max_uses, validity_days, message.from_user.id,
         )
@@ -176,7 +176,7 @@ async def redeem_vip_promo_command(message: Message) -> None:
                               WHEN 'silver' THEN 1 WHEN 'gold' THEN 2 WHEN 'diamond' THEN 3 ELSE 0 END
                        THEN bot_vip_memberships.tier ELSE EXCLUDED.tier END,
                      expires_at = GREATEST(bot_vip_memberships.expires_at, NOW())
-                                  + ($3 * INTERVAL '1 day'),
+                                  + ($3::integer * INTERVAL '1 day'),
                      updated_at = NOW()""",
                 message.from_user.id, tier, duration,
             )
