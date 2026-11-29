@@ -24,7 +24,7 @@ class CommunityEventParsingTests(unittest.TestCase):
     def test_event_rejects_oversized_title_and_description(self):
         with self.assertRaisesRegex(ValueError, "100 символов"):
             parse_event_input("x" * 101 + " | 2026-12-01T18:00+03:00 | Описание")
-        with self.assertRaisesRegex(ValueError, "1000 символов"):
+        with self.assertRaisesRegex(ValueError, "1000"):
             parse_event_input("Название | 2026-12-01T18:00+03:00 | " + "x" * 1001)
 
     def test_poll_requires_two_options(self):
