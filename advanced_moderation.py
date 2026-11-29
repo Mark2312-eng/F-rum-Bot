@@ -28,6 +28,7 @@ async def _allowed(message: Message, bot: Bot, owner_id: int) -> bool:
         configured_owner = int(os.getenv("OWNER_TELEGRAM_ID", "0") or "0")
         authorized = await has_permission(message.from_user.id, configured_owner, "reports")
     if not authorized:
+        await message.reply("⛔ Недостаточно прав. Эта команда доступна модераторам и сотрудникам с соответствующими полномочиями.")
         return False
     from chat_roles import command_priority_allowed
     command_name = (message.text or "").split(maxsplit=1)[0].split("@", 1)[0].lstrip("/!")
