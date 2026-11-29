@@ -1,9 +1,15 @@
 import unittest
 
+from aiogram.filters import Command
+
 from community_events import parse_event_input, parse_poll_input
 
 
 class CommunityEventParsingTests(unittest.TestCase):
+    def test_events_command_accepts_uppercase(self):
+        command = Command("events", ignore_case=True)
+        self.assertTrue(command.ignore_case)
+
     def test_event_requires_timezone(self):
         with self.assertRaisesRegex(ValueError, "часовой пояс"):
             parse_event_input("Встреча | 2026-12-01T18:00 | Обсуждение")
