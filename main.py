@@ -1938,13 +1938,14 @@ def create_dispatcher() -> Dispatcher:
     dispatcher.callback_query.register(test_answer_callback, F.data.startswith("testq:"))
     dispatcher.message.register(button_input_handler, lambda message: bool(message.from_user and has_pending_input(message.chat.id, message.from_user.id)))
     dispatcher.message.register(group_join_handler, F.new_chat_members)
+    # Catch unknown slash commands before the catch-all moderation message handler.
+    dispatcher.message.register(unavailable_command_handler, lambda message: bool(message.text and message.text.lstrip().startswith("/")))
     dispatcher.message.register(group_moderation_handler)
     dispatcher.callback_query.register(cmd_menu_callback, F.data == "owner_panel")
     dispatcher.callback_query.register(cmd_menu_callback, F.data.startswith("menu:"))
     dispatcher.callback_query.register(cmd_menu_callback, F.data.startswith("owner:"))
     dispatcher.callback_query.register(cmd_menu_callback, F.data == "input:cancel")
     dispatcher.callback_query.register(group_setting_callback, F.data.startswith("cfg:"))
-    dispatcher.message.register(unavailable_command_handler, lambda message: bool(message.text and message.text.lstrip().startswith("/")))
     return dispatcher
 
 
