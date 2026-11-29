@@ -32,4 +32,5 @@ def test_owner_sees_every_documented_command():
 def test_group_moderator_sees_chat_moderation_commands_without_global_staff_role():
     assert command_is_visible("warn", None, chat_priority=20)
     assert command_is_visible("ban", None, chat_priority=40)
+    assert not command_is_visible("ban", None, chat_priority=20)
     assert not command_is_visible("syshealth", None, chat_priority=100)
