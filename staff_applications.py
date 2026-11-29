@@ -43,6 +43,8 @@ async def ensure_staff_applications_schema() -> None:
         );
         CREATE INDEX IF NOT EXISTS staff_applications_pending_idx
             ON staff_applications (created_at DESC) WHERE status = 'pending';
+        CREATE UNIQUE INDEX IF NOT EXISTS staff_applications_one_open_per_user_idx
+            ON staff_applications (user_id) WHERE status IN ('pending', 'reviewing');
         CREATE INDEX IF NOT EXISTS staff_applications_user_idx
             ON staff_applications (user_id, created_at DESC);
     """)
@@ -58,7 +60,7 @@ async def apply_staff_command(message: Message) -> None:
     if parsed is None:
         await message.answer(
             "Формат: <code>/apply КЛЮЧ_ДОЛЖНОСТИ | Почему вы хотите вступить в команду и какой у вас опыт (не менее 30 символов)</code>\n"
-            "Ключи должностей можно посмотреть в /rolehelp.",
+            "Список должностей: /staffroles.",
             parse_mode="HTML",
         )
         return
@@ -86,6 +88,14 @@ async def apply_staff_command(message: Message) -> None:
         parse_mode="HTML",
     )
 
+
+async def staff_roles_command(message: Message) -> None:
+    lines = ["👥 <b>Должности ZENTRIX</b>", "Подать заявку: <code>/apply КЛЮЧ | ТЕКСТ</code>", ""]
+    for key, role in ROLE_CATALOG.items():
+        if key == "registered_user":
+            continue
+        lines.append(f"• <code>{escape(key)}</code> — {escape(role.title)}")
+    await message.answer("\\n".join(lines), parse_mode="HTML")
 
 async def list_staff_applications_command(message: Message, owner_id: int) -> None:
     if not message.from_user or not await has_permission(message.from_user.id, owner_id, "staff_view"):
@@ -134,9 +144,16 @@ async def approve_staff_application_command(message: Message, owner_id: int) -> 
         return
     role_key = str(row["requested_role"])
     role_ranks = {key: int(data["rank"]) for key, data in ROLES.items()}
-    assigned = await database.assign_system_role_guarded(
-        int(row["user_id"]), role_key, message.from_user.id, owner_id, role_ranks
-    )
+    try:
+        assigned = await database.assign_system_role_guarded(
+            int(row["user_id"]), role_key, message.from_user.id, owner_id, role_ranks
+        )
+    except Exception:
+        await pool.execute(
+            "UPDATE staff_applications SET status = 'pending' WHERE id = $1 AND status = 'reviewing'",
+            application_id,
+        )
+        raise
     if not assigned:
         await pool.execute(
             "UPDATE staff_applications SET status = 'pending' WHERE id = $1 AND status = 'reviewing'",
@@ -194,6 +211,7 @@ async def reject_staff_application_command(message: Message, owner_id: int) -> N
 
 def register_staff_application_handlers(dispatcher: Dispatcher, owner_id: int) -> None:
     dispatcher.message.register(apply_staff_command, Command("apply"))
+    dispatcher.message.register(staff_roles_command, Command("staffroles"))
     dispatcher.message.register(
         lambda message: list_staff_applications_command(message, owner_id),
         Command("applications"),
