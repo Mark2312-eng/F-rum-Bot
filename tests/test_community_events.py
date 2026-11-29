@@ -15,6 +15,17 @@ class CommunityEventParsingTests(unittest.TestCase):
         self.assertEqual(title, "Встреча")
         self.assertEqual(starts_at.utcoffset().total_seconds(), 10800)
         self.assertEqual(description, "Обсуждение")
+        self.assertEqual(starts_at.isoformat(), "2026-12-01T18:00:00+03:00")
+
+    def test_event_rejects_missing_fields(self):
+        with self.assertRaises(ValueError):
+            parse_event_input("Открытие | 2026-12-01T18:00+03:00")
+
+    def test_event_rejects_oversized_title_and_description(self):
+        with self.assertRaisesRegex(ValueError, "100 символов"):
+            parse_event_input("x" * 101 + " | 2026-12-01T18:00+03:00 | Описание")
+        with self.assertRaisesRegex(ValueError, "1000"):
+            parse_event_input("Название | 2026-12-01T18:00+03:00 | " + "x" * 1001)
 
     def test_poll_requires_two_options(self):
         with self.assertRaises(ValueError):

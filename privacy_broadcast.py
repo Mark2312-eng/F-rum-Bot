@@ -20,6 +20,10 @@ PUBLIC_SITE = os.getenv("PUBLIC_SITE_ORIGIN", "https://f-rum-bot-info.onrender.c
 PRIVACY_URL = f"{PUBLIC_SITE}/privacy.html"
 PERSONAL_DATA_URL = f"{PUBLIC_SITE}/personal-data.html"
 _PENDING_BROADCASTS: dict[int, tuple[int, int]] = {}
+
+
+def cancel_pending_broadcast(user_id: int) -> None:
+    _PENDING_BROADCASTS.pop(user_id, None)
 _ACTIVE_BROADCASTS: set[int] = set()
 
 
@@ -272,11 +276,17 @@ async def capture_broadcast_content(message: Message) -> None:
         await message.answer("Создание рассылки отменено.")
         return
     _PENDING_BROADCASTS[owner_id] = (message.chat.id, message.message_id)
-    await message.bot.copy_message(
-        chat_id=message.chat.id,
-        from_chat_id=message.chat.id,
-        message_id=message.message_id,
-    )
+    try:
+        await message.bot.copy_message(
+            chat_id=message.chat.id,
+            from_chat_id=message.chat.id,
+            message_id=message.message_id,
+        )
+    except TelegramAPIError:
+        _PENDING_BROADCASTS.pop(owner_id, None)
+        LOGGER.exception("Could not preview broadcast source message")
+        await message.answer("⚠️ Не удалось создать предпросмотр. Черновик рассылки сброшен. Попробуйте другой материал или начните заново командой /broadcast.")
+        return
     await message.answer(
         "Проверьте предпросмотр. Отправить сообщение всем пользователям, "
         "которые приняли документы и отдельно подписались на обновления?",

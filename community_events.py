@@ -11,6 +11,7 @@ from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMar
 from database import database
 
 LOGGER = logging.getLogger(__name__)
+_PENDING_EVENTS: dict[tuple[int, int], bool] = {}
 
 
 def parse_event_input(raw: str):
@@ -108,16 +109,10 @@ def _owner(message: Message) -> bool:
     return bool(message.from_user and owner_id > 0 and message.from_user.id == owner_id)
 
 
-async def create_event_command(message: Message) -> None:
-    if not _owner(message):
-        await message.answer("⛔ Создавать мероприятия может только владелец проекта.")
-        return
-    raw = (message.text or "").partition(" ")[2].strip()
-    try:
-        title, starts_at, description = parse_event_input(raw)
-    except ValueError as exc:
-        await message.answer(f"⚠️ {escape(str(exc))}")
-        return
+async def _save_event(message: Message, raw: str) -> None:
+    title, starts_at, description = parse_event_input(raw)
+    if database.pool is None:
+        raise RuntimeError("База данных временно недоступна.")
     async with database.pool.acquire() as conn:
         event_id = await conn.fetchval("""
             INSERT INTO community_events (chat_id, created_by, title, starts_at, description)
@@ -129,6 +124,54 @@ async def create_event_command(message: Message) -> None:
         f"ID: <code>{event_id}</code>\nУчастники могут записаться через /events.",
         parse_mode="HTML",
     )
+
+
+async def create_event_command(message: Message) -> None:
+    if not _owner(message):
+        await message.answer("⛔ Создавать мероприятия может только владелец проекта.")
+        return
+    from privacy_broadcast import cancel_pending_broadcast
+    cancel_pending_broadcast(message.from_user.id)
+    raw = (message.text or "").partition(" ")[2].strip()
+    if not raw:
+        _PENDING_EVENTS[(message.chat.id, message.from_user.id)] = True
+        await message.answer(
+            "📅 <b>Создание мероприятия</b>\n\n"
+            "Отправьте следующим сообщением:\n"
+            "<code>Название | 2026-12-01T18:00+03:00 | Описание</code>\n\n"
+            "Отмена: /cancel", parse_mode="HTML",
+        )
+        return
+    try:
+        await _save_event(message, raw)
+    except (ValueError, RuntimeError) as exc:
+        await message.answer(f"⚠️ {escape(str(exc))}")
+    except Exception:
+        LOGGER.exception("Could not create community event")
+        await message.answer("⚠️ Не удалось создать мероприятие из-за ошибки сервера. Попробуйте позже.")
+
+
+async def pending_event_message(message: Message) -> None:
+    if not message.from_user or not _owner(message):
+        return
+    key = (message.chat.id, message.from_user.id)
+    if key not in _PENDING_EVENTS:
+        return
+    raw = (message.text or "").strip()
+    if raw.lower() in {"/cancel", "отмена"}:
+        _PENDING_EVENTS.pop(key, None)
+        await message.answer("Создание мероприятия отменено.")
+        return
+    try:
+        await _save_event(message, raw)
+    except (ValueError, RuntimeError) as exc:
+        await message.answer(f"⚠️ {escape(str(exc))}\nПопробуйте ещё раз или отправьте /cancel.")
+        return
+    except Exception:
+        LOGGER.exception("Could not create community event from pending input")
+        await message.answer("⚠️ Не удалось создать мероприятие из-за ошибки сервера. Попробуйте позже или отправьте /cancel.")
+        return
+    _PENDING_EVENTS.pop(key, None)
 
 
 async def list_events_command(message: Message) -> None:
@@ -287,6 +330,7 @@ async def poll_vote_callback(callback: CallbackQuery) -> None:
 
 def register_events_poll_handlers(dispatcher: Dispatcher) -> None:
     dispatcher.message.register(create_event_command, Command("eventcreate"))
+    dispatcher.message.register(pending_event_message, F.text)
     dispatcher.message.register(list_events_command, Command("events"))
     dispatcher.message.register(create_poll_command, Command("pollcreate"))
     dispatcher.message.register(list_polls_command, Command("polls"))
