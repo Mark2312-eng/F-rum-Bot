@@ -11,6 +11,7 @@ from aiogram.filters import Command
 from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message
 
 from database import database
+from vip_stars import TIERS
 
 
 ACHIEVEMENTS = (
@@ -23,9 +24,12 @@ ACHIEVEMENTS = (
 
 def parse_contest_input(raw: str):
     """Parse title | ISO-8601 deadline with timezone | winners | prize."""
-    parts = [part.strip() for part in raw.split("|", 3)]
-    if len(parts) != 4 or not all(parts):
-        raise ValueError("Формат: название | 2026-12-20T18:00+03:00 | число победителей | приз")
+    parts = [part.strip() for part in raw.split("|", 4)]
+    if len(parts) != 5 or not all(parts):
+        raise ValueError("Формат: название | 2026-12-20T18:00+03:00 | число победителей | приз | silver/gold/diamond")
+    vip_tier = parts[4].lower()
+    if vip_tier not in TIERS:
+        raise ValueError("Выберите VIP: silver, gold или diamond.")
     try:
         ends_at = datetime.fromisoformat(parts[1])
         winners = int(parts[2])
@@ -39,10 +43,10 @@ def parse_contest_input(raw: str):
         raise ValueError("Количество победителей должно быть от 1 до 50.")
     if len(parts[0]) > 100 or len(parts[3]) > 300:
         raise ValueError("Название — до 100 символов, описание приза — до 300.")
-    return parts[0], ends_at, winners, parts[3]
+    return parts[0], ends_at, winners, parts[3], vip_tier
 
 
-def contest_card(title: str, prize: str, ends_at, winners: int, entries: int, contest_id: int) -> str:
+def contest_card(title: str, prize: str, ends_at, winners: int, entries: int, contest_id: int, vip_tier: str | None = None) -> str:
     """Render a polished Telegram-native giveaway card."""
     deadline = ends_at.strftime("%d.%m.%Y · %H:%M UTC%z")
     return (
@@ -51,8 +55,9 @@ def contest_card(title: str, prize: str, ends_at, winners: int, entries: int, co
         "╰━━━━━━━━━━━━━━━━━━╯\n\n"
         f"<b>{escape(title)}</b>\n\n"
         "🎁 <b>ПРИЗ</b>\n"
-        f"{escape(prize)}\n\n"
-        "🏆 <b>ПОБЕДИТЕЛИ</b>\n"
+        f"{escape(prize)}\n"
+        + (f"💎 <b>VIP НАГРАДА:</b> {escape(TIERS[vip_tier]['name'])} · 30 дней\n\n" if vip_tier in TIERS else "\n")
+        + "🏆 <b>ПОБЕДИТЕЛИ</b>\n"
         f"{winners}\n\n"
         "👥 <b>УЧАСТНИКИ</b>\n"
         f"{entries}\n\n"
@@ -203,7 +208,7 @@ async def create_contest_command(message: Message) -> None:
         await message.answer("Создавай конкурс в той группе, где он должен быть опубликован.")
         return
     try:
-        title, ends_at, winners, prize = parse_contest_input((message.text or "").partition(" ")[2])
+        title, ends_at, winners, prize, vip_tier = parse_contest_input((message.text or "").partition(" ")[2])
     except ValueError as exc:
         await message.answer(f"⚠️ {escape(str(exc))}")
         return
@@ -212,9 +217,9 @@ async def create_contest_command(message: Message) -> None:
             INSERT INTO community_contests
                 (chat_id, created_by, title, prize, ends_at, winner_count)
             VALUES ($1,$2,$3,$4,$5,$6) RETURNING id
-        """, message.chat.id, message.from_user.id, title, prize, ends_at, winners)
+        """, message.chat.id, message.from_user.id, title, prize, ends_at, winners, vip_tier)
     await message.answer(
-        contest_card(title, prize, ends_at, winners, 0, contest_id),
+        contest_card(title, prize, ends_at, winners, 0, contest_id, vip_tier),
         parse_mode="HTML", reply_markup=contest_keyboard(contest_id),
     )
 
@@ -222,7 +227,7 @@ async def create_contest_command(message: Message) -> None:
 async def list_contests_command(message: Message) -> None:
     async with database._require_pool().acquire() as conn:
         rows = await conn.fetch("""
-            SELECT c.id,c.title,c.prize,c.ends_at,c.winner_count,c.status,
+            SELECT c.id,c.title,c.prize,c.ends_at,c.winner_count,c.status,c.vip_tier,
                    COUNT(e.user_id)::int AS entries
             FROM community_contests c
             LEFT JOIN community_contest_entries e ON e.contest_id=c.id
@@ -239,7 +244,7 @@ async def list_contests_command(message: Message) -> None:
             keyboard = contest_keyboard(int(row["id"]))
         await message.answer(
             contest_card(row["title"], row["prize"], row["ends_at"],
-                         int(row["winner_count"]), int(row["entries"]), int(row["id"]))
+                         int(row["winner_count"]), int(row["entries"]), int(row["id"]), row["vip_tier"])
             + f"\n\n<b>Статус:</b> {state.upper()}",
             parse_mode="HTML", reply_markup=keyboard,
         )
@@ -271,7 +276,7 @@ async def contest_join_callback(callback: CallbackQuery) -> None:
                 "SELECT COUNT(*) FROM community_contest_entries WHERE contest_id=$1", contest_id
             )
             contest = await conn.fetchrow(
-                "SELECT title,prize,ends_at,winner_count FROM community_contests WHERE id=$1",
+                "SELECT title,prize,ends_at,winner_count,vip_tier FROM community_contests WHERE id=$1",
                 contest_id,
             )
     await callback.answer(
@@ -281,7 +286,7 @@ async def contest_join_callback(callback: CallbackQuery) -> None:
         try:
             await callback.message.edit_text(
                 contest_card(contest["title"], contest["prize"], contest["ends_at"],
-                             int(contest["winner_count"]), int(entries), contest_id),
+                             int(contest["winner_count"]), int(entries), contest_id, contest["vip_tier"]),
                 parse_mode="HTML", reply_markup=contest_keyboard(contest_id),
             )
         except Exception:
@@ -327,21 +332,58 @@ async def draw_contest_command(message: Message) -> None:
                     INSERT INTO community_contest_winners (contest_id,user_id,place)
                     VALUES ($1,$2,$3)
                 """, contest_id, winner["user_id"], place)
-                await _add_points(conn, int(winner["user_id"]), 100, f"Победа в конкурсе #{contest_id}")
+                winner_id = int(winner["user_id"])
+                await _add_points(conn, winner_id, 100, f"Победа в конкурсе #{contest_id}")
+                tier = str(contest["vip_tier"])
+                previous = await conn.fetchval(
+                    "SELECT expires_at FROM bot_vip_memberships WHERE user_id=$1 FOR UPDATE",
+                    winner_id,
+                )
+                membership = await conn.fetchrow("""
+                    INSERT INTO bot_vip_memberships (user_id,tier,expires_at)
+                    VALUES ($1,$2,NOW() + INTERVAL '30 days')
+                    ON CONFLICT (user_id) DO UPDATE SET
+                      tier=EXCLUDED.tier,
+                      expires_at=GREATEST(bot_vip_memberships.expires_at,NOW()) + INTERVAL '30 days',
+                      updated_at=NOW()
+                    RETURNING expires_at
+                """, winner_id, tier)
+                await conn.execute("""
+                    INSERT INTO bot_vip_admin_audit
+                      (actor_user_id,target_user_id,action,tier,days,previous_expires_at,new_expires_at)
+                    VALUES ($1,$2,'grant',$3,30,$4,$5)
+                """, int(contest["created_by"]), winner_id, tier, previous, membership["expires_at"])
             await conn.execute(
                 "UPDATE community_contests SET status='drawn',drawn_at=NOW() WHERE id=$1",
                 contest_id,
             )
-    winner_lines = [
-        f"{place}. {escape(winner['display_name'] or str(winner['user_id']))} "
-        f"(<code>{winner['user_id']}</code>)"
-        for place, winner in enumerate(winners, 1)
-    ]
+    winner_lines = []
+    for place, winner in enumerate(winners, 1):
+        winner_id = int(winner["user_id"])
+        expiry = await database._require_pool().fetchval(
+            "SELECT expires_at FROM bot_vip_memberships WHERE user_id=$1", winner_id
+        )
+        expiry_text = expiry.strftime("%d.%m.%Y %H:%M UTC") if expiry else "срок не определён"
+        try:
+            await message.bot.send_message(
+                winner_id,
+                f"🏆 Вы победили в конкурсе «{contest['title']}»!\n"
+                f"{TIERS[str(contest['vip_tier'])]['badge']} Вам выдан "
+                f"{TIERS[str(contest['vip_tier'])]['name']} на 30 дней.\n"
+                f"Подписка действует до: {expiry_text}.",
+            )
+            dm_status = " · уведомление отправлено"
+        except Exception:
+            dm_status = " · не удалось написать в ЛС (откройте чат с ботом)"
+        winner_lines.append(
+            f"{place}. {escape(winner['display_name'] or str(winner_id))} "
+            f"(<code>{winner_id}</code>) — {TIERS[str(contest['vip_tier'])]['name']}{dm_status}"
+        )
     await message.answer(
         f"🏆 <b>Итоги конкурса #{contest_id}</b>\n"
         f"<b>{escape(contest['title'])}</b>\n🎁 {escape(contest['prize'])}\n\n"
         + "\n".join(winner_lines)
-        + "\n\nПобедители сохранены в журнале. Выдачу описанного приза подтверждает владелец.",
+        + "\n\nVIP автоматически выдан каждому победителю на 30 дней и записан в журнал.",
         parse_mode="HTML",
     )
 
