@@ -101,6 +101,8 @@ async def ensure_community_rewards_schema() -> None:
                     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
                     drawn_at TIMESTAMPTZ
                 );
+                ALTER TABLE community_contests ADD COLUMN IF NOT EXISTS vip_tier TEXT;
+                UPDATE community_contests SET vip_tier='silver' WHERE vip_tier IS NULL;
                 CREATE INDEX IF NOT EXISTS community_contests_chat_idx
                     ON community_contests (chat_id, status, ends_at);
                 CREATE TABLE IF NOT EXISTS community_contest_entries (
