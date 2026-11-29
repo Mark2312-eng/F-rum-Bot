@@ -37,6 +37,7 @@ from community_events import ensure_events_schema, register_events_poll_handlers
 from community_rewards import ensure_community_rewards_schema, register_community_rewards_handlers
 from community_owner import register_community_owner_handlers
 from panel_security import SlidingWindowLimiter, TelegramLoginReplayGuard
+from private_message_cleanup import PrivateChatMessageCleanup
 from staff_role_catalog import DEPARTMENT_TITLES, ROLE_CATALOG
 from system_roles import ROLES as SYSTEM_ROLE_DEFINITIONS
 
@@ -1947,6 +1948,7 @@ async def main() -> None:
 
     LOGGER.info("Using XenForo installation at %s", forum_url)
     bot = Bot(token=token)
+    bot.session.middleware(PrivateChatMessageCleanup())
     dispatcher = create_dispatcher()
     runner: web.AppRunner | None = None
     polling_lock_connection: asyncpg.Connection | None = None

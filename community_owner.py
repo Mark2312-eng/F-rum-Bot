@@ -34,7 +34,7 @@ def _menu() -> InlineKeyboardMarkup:
 
 async def _show_contests(message: Message) -> None:
     rows = await database._require_pool().fetch("""
-        SELECT c.id,c.chat_id,c.title,c.prize,c.ends_at,c.status,c.winner_count,
+        SELECT c.id,c.chat_id,c.title,c.prize,c.ends_at,c.status,c.winner_count,c.vip_tier,
                COUNT(e.user_id)::int AS entries
         FROM community_contests c
         LEFT JOIN community_contest_entries e ON e.contest_id=c.id
@@ -49,7 +49,7 @@ async def _show_contests(message: Message) -> None:
         status = "🟢 Регистрация открыта" if row["status"] == "open" and row["ends_at"] > datetime.now(timezone.utc) else ("🏁 Итоги подведены" if row["status"] == "drawn" else "⌛ Срок регистрации истёк")
         body = contest_card(
             row["title"], row["prize"], row["ends_at"], int(row["winner_count"]),
-            int(row["entries"]), int(row["id"]),
+            int(row["entries"]), int(row["id"]), row["vip_tier"],
         ) + f"\n\n<b>Статус:</b> {status}"
         keyboard = InlineKeyboardMarkup(inline_keyboard=[[
             InlineKeyboardButton(text="Закрыть конкурс", callback_data=f"owner:community:cancel:{row['id']}")
@@ -95,7 +95,7 @@ async def community_owner_callback(callback: CallbackQuery) -> None:
     elif operation == "createcontest":
         _PENDING[callback.from_user.id] = "contest"
         await callback.message.answer(
-            "Отправьте: <code>CHAT_ID | название | 2026-12-20T18:00+03:00 | победителей | приз</code>\n"
+            "Отправьте: <code>CHAT_ID | название | 2026-12-20T18:00+03:00 | победителей | приз | silver/gold/diamond</code>\n"
             "CHAT_ID — ID группы для публикации. Участие бесплатное.\nОтмена: /cancel",
             parse_mode="HTML",
         )
@@ -135,16 +135,16 @@ async def _pending_message(message: Message) -> None:
             if len(parts) != 2 or not parts[0].lstrip("-").isdigit():
                 raise ValueError("Укажите CHAT_ID, затем | и данные конкурса.")
             chat_id = int(parts[0])
-            title, ends_at, winners, prize = parse_contest_input(parts[1])
+            title, ends_at, winners, prize, vip_tier = parse_contest_input(parts[1])
             async with database._require_pool().acquire() as conn:
                 contest_id = await conn.fetchval("""
-                    INSERT INTO community_contests (chat_id,created_by,title,prize,ends_at,winner_count)
-                    VALUES ($1,$2,$3,$4,$5,$6) RETURNING id
-                """, chat_id, message.from_user.id, title, prize, ends_at, winners)
+                    INSERT INTO community_contests (chat_id,created_by,title,prize,ends_at,winner_count,vip_tier)
+                    VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id
+                """, chat_id, message.from_user.id, title, prize, ends_at, winners, vip_tier)
             keyboard = contest_keyboard(contest_id)
             await message.bot.send_message(
                 chat_id,
-                contest_card(title, prize, ends_at, winners, 0, contest_id),
+                contest_card(title, prize, ends_at, winners, 0, contest_id, vip_tier),
                 parse_mode="HTML", reply_markup=keyboard,
             )
             await message.answer(f"✅ Конкурс #{contest_id} создан и опубликован.", reply_markup=_menu())
