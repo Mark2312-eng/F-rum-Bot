@@ -331,7 +331,7 @@ async def poll_vote_callback(callback: CallbackQuery) -> None:
 def register_events_poll_handlers(dispatcher: Dispatcher) -> None:
     dispatcher.message.register(create_event_command, Command("eventcreate"))
     dispatcher.message.register(pending_event_message, F.text)
-    dispatcher.message.register(list_events_command, Command("events"))
+    dispatcher.message.register(list_events_command, Command("events", ignore_case=True))
     dispatcher.message.register(create_poll_command, Command("pollcreate"))
     dispatcher.message.register(list_polls_command, Command("polls"))
     dispatcher.callback_query.register(event_registration_callback, F.data.startswith("event:"))
