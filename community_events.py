@@ -119,9 +119,9 @@ async def _save_event(message: Message, raw: str) -> None:
             VALUES ($1, $2, $3, $4, $5) RETURNING id
         """, message.chat.id, message.from_user.id, title, starts_at, description)
     await message.answer(
-        f"📅 <b>Мероприятие создано</b>\\n\\n<b>{escape(title)}</b>\\n"
-        f"🕒 {starts_at.isoformat()}\\n{escape(description)}\\n\\n"
-        f"ID: <code>{event_id}</code>\\nУчастники могут записаться через /events.",
+        f"📅 <b>Мероприятие создано</b>\n\n<b>{escape(title)}</b>\n"
+        f"🕒 {starts_at.isoformat()}\n{escape(description)}\n\n"
+        f"ID: <code>{event_id}</code>\nУчастники могут записаться через /events.",
         parse_mode="HTML",
     )
 
@@ -136,9 +136,9 @@ async def create_event_command(message: Message) -> None:
     if not raw:
         _PENDING_EVENTS[(message.chat.id, message.from_user.id)] = True
         await message.answer(
-            "📅 <b>Создание мероприятия</b>\\n\\n"
-            "Отправьте следующим сообщением:\\n"
-            "<code>Название | 2026-12-01T18:00+03:00 | Описание</code>\\n\\n"
+            "📅 <b>Создание мероприятия</b>\n\n"
+            "Отправьте следующим сообщением:\n"
+            "<code>Название | 2026-12-01T18:00+03:00 | Описание</code>\n\n"
             "Отмена: /cancel", parse_mode="HTML",
         )
         return
@@ -146,6 +146,9 @@ async def create_event_command(message: Message) -> None:
         await _save_event(message, raw)
     except (ValueError, RuntimeError) as exc:
         await message.answer(f"⚠️ {escape(str(exc))}")
+    except Exception:
+        LOGGER.exception("Could not create community event")
+        await message.answer("⚠️ Не удалось создать мероприятие из-за ошибки сервера. Попробуйте позже.")
 
 
 async def pending_event_message(message: Message) -> None:
@@ -162,7 +165,7 @@ async def pending_event_message(message: Message) -> None:
     try:
         await _save_event(message, raw)
     except (ValueError, RuntimeError) as exc:
-        await message.answer(f"⚠️ {escape(str(exc))}\\nПопробуйте ещё раз или отправьте /cancel.")
+        await message.answer(f"⚠️ {escape(str(exc))}\nПопробуйте ещё раз или отправьте /cancel.")
         return
     _PENDING_EVENTS.pop(key, None)
 
