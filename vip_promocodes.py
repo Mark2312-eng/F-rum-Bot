@@ -206,7 +206,8 @@ async def list_vip_promos_command(message: Message) -> None:
         await message.answer("⛔ Просмотр VIP-промокодов доступен только владельцу.")
         return
     rows = await database._require_pool().fetch(
-        """SELECT code, tier, duration_days, max_uses, uses, expires_at, active
+        """SELECT code, tier, duration_days, max_uses, uses, expires_at, active,
+                  (expires_at IS NULL OR expires_at > NOW()) AS within_validity
            FROM bot_vip_promo_codes ORDER BY created_at DESC LIMIT 30"""
     )
     if not rows:
@@ -215,7 +216,7 @@ async def list_vip_promos_command(message: Message) -> None:
     lines = ["🎟 <b>VIP-промокоды</b>"]
     for row in rows:
         expiry = row["expires_at"].strftime("%d.%m.%Y") if row["expires_at"] else "без срока"
-        state = "активен" if row["active"] and row["uses"] < row["max_uses"] else "неактивен"
+        state = "активен" if row["active"] and row["uses"] < row["max_uses"] and row["within_validity"] else "неактивен"
         lines.append(
             f"• <code>{escape(row['code'])}</code> — {TIERS[str(row['tier'])]['name']}, "
             f"{row['duration_days']} дн., {row['uses']}/{row['max_uses']}, до {expiry} · {state}"
