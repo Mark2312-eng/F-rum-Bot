@@ -215,8 +215,8 @@ async def create_contest_command(message: Message) -> None:
     async with database._require_pool().acquire() as conn:
         contest_id = await conn.fetchval("""
             INSERT INTO community_contests
-                (chat_id, created_by, title, prize, ends_at, winner_count)
-            VALUES ($1,$2,$3,$4,$5,$6) RETURNING id
+                (chat_id, created_by, title, prize, ends_at, winner_count, vip_tier)
+            VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id
         """, message.chat.id, message.from_user.id, title, prize, ends_at, winners, vip_tier)
     await message.answer(
         contest_card(title, prize, ends_at, winners, 0, contest_id, vip_tier),
