@@ -33,6 +33,8 @@ from support_system import ensure_support_schema, register_support_routes, regis
 from privacy_broadcast import ensure_privacy_schema, has_consent, has_subscription_choice, show_consent_prompt, show_subscription_prompt, register_privacy_broadcast_handlers
 from vip_stars import TIERS, ensure_vip_schema, register_vip_handlers, tier_price
 from vip_admin import ensure_vip_admin_schema, register_vip_admin_handlers
+from vip_promocodes import ensure_vip_promocode_schema, register_vip_promocode_handlers
+from staff_applications import ensure_staff_applications_schema, register_staff_application_handlers
 from community_events import ensure_events_schema, register_events_poll_handlers
 from community_rewards import ensure_community_rewards_schema, expired_contest_cleanup_loop, register_community_rewards_handlers
 from community_owner import register_community_owner_handlers
@@ -1227,6 +1229,9 @@ async def cmd_help(message: Message) -> None:
         "/sendtest ID ТЕСТА — отправить приглашение\n"
         "/testresults ID — посмотреть результаты\n"
         "/myrole · /staff · /staffinfo ID — информация о команде\n"
+        "/apply КЛЮЧ | ТЕКСТ — подать заявку в команду (личный чат)\n"
+        "/applications — очередь заявок\n"
+        "/applicationapprove ID · /applicationreject ID ПРИЧИНА — решение по заявке\n"
         "/setrole ID КЛЮЧ · /staffremove ID — управление должностями\n"
         "/stafflog · /rolehelp — журнал и справка\n"
         "/syshealth — диагностика (технические роли)\n"
@@ -1239,7 +1244,10 @@ async def cmd_help(message: Message) -> None:
         "/contestcreate НАЗВАНИЕ | ДАТА_С_ЧАСОВЫМ_ПОЯСОМ | ПОБЕДИТЕЛИ | ПРИЗ | silver/gold/diamond — создать конкурс\n"
         "/contests — активные конкурсы\n"
         "/contestdraw ID — подвести итоги конкурса\n"
-        "/promocreate КОД БАЛЛЫ КОЛИЧЕСТВО_АКТИВАЦИЙ — создать промокод\n"
+        "/promocreate КОД БАЛЛЫ КОЛИЧЕСТВО_АКТИВАЦИЙ — создать промокод на баллы\n"
+        "/vipcodecreate КОД УРОВЕНЬ ДНИ ЛИМИТ [СРОК_КОДА] — создать VIP-промокод\n"
+        "/vipcode КОД — активировать временную VIP-подписку (личный чат)\n"
+        "/vipcodes · /vipcodedisable КОД — управление VIP-промокодами\n"
         "/promo КОД — активировать промокод\n"
         "/daily · /points · /leaderboard · /achievements — баллы и достижения\n\n"
         "🎧 <b>Поддержка</b>\n"
@@ -1850,6 +1858,8 @@ def create_dispatcher() -> Dispatcher:
     register_privacy_broadcast_handlers(dispatcher)
     register_vip_handlers(dispatcher)
     register_vip_admin_handlers(dispatcher)
+    register_vip_promocode_handlers(dispatcher)
+    register_staff_application_handlers(dispatcher, int(os.getenv("OWNER_TELEGRAM_ID", "0") or "0"))
     register_events_poll_handlers(dispatcher)
     register_community_rewards_handlers(dispatcher)
     register_community_owner_handlers(dispatcher)
@@ -1985,6 +1995,8 @@ async def main() -> None:
         await ensure_privacy_schema()
         await ensure_vip_schema()
         await ensure_vip_admin_schema()
+        await ensure_vip_promocode_schema()
+        await ensure_staff_applications_schema()
         await ensure_events_schema()
         await ensure_community_rewards_schema()
         await ensure_support_schema()
@@ -2013,7 +2025,15 @@ async def main() -> None:
             BotCommand(command="contestcreate", description="Создать бесплатный конкурс (владелец)"),
             BotCommand(command="contests", description="Список конкурсов"),
             BotCommand(command="contestdraw", description="Подвести итоги конкурса (владелец)"),
-            BotCommand(command="promocreate", description="Создать промокод (владелец)"),
+            BotCommand(command="promocreate", description="Создать промокод на баллы"),
+            BotCommand(command="vipcodecreate", description="Создать VIP-промокод (владелец)"),
+            BotCommand(command="vipcode", description="Активировать VIP-промокод"),
+            BotCommand(command="vipcodes", description="Список VIP-промокодов (владелец)"),
+            BotCommand(command="vipcodedisable", description="Отключить VIP-промокод"),
+            BotCommand(command="apply", description="Подать заявку в команду"),
+            BotCommand(command="applications", description="Очередь заявок (персонал)"),
+            BotCommand(command="applicationapprove", description="Одобрить заявку (персонал)"),
+            BotCommand(command="applicationreject", description="Отклонить заявку (персонал)"),
             BotCommand(command="promo", description="Активировать промокод"),
             BotCommand(command="daily", description="Ежедневная награда"),
             BotCommand(command="points", description="Баланс баллов"),
