@@ -520,7 +520,7 @@ class UnavailableCommandHandlerTests(unittest.IsolatedAsyncioTestCase):
 
         message.answer.assert_awaited_once()
         response = message.answer.await_args.args[0]
-        self.assertIn("Команда недоступна", response)
+        self.assertIn("Команда не найдена в базе ZENTRIX", response)
         self.assertIn("/NOT_A_COMMAND@ZENTRIXBot", response)
         self.assertIn("/help", response)
         self.assertEqual(message.answer.await_args.kwargs["parse_mode"], "HTML")
