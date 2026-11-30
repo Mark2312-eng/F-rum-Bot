@@ -8,7 +8,7 @@ A visitor can open an active catalogue item and submit a request with:
 
 The order form clearly states that the site does not accept payments. A successful request receives a numeric reference and is stored with a product-title snapshot.
 
-The public endpoint accepts POST requests only from the configured `PUBLIC_SITE_ORIGIN`. It checks that the selected product is still active and limits each Telegram username to three active requests in a 15-minute window.
+The public endpoint accepts POST requests only from the configured `PUBLIC_SITE_ORIGIN`. It checks that the selected product is still active and limits each Telegram username to three requests in a 15-minute window. The username is self-reported and is not proof of account ownership.
 
 ## Director panel
 
