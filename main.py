@@ -25,6 +25,7 @@ from group_settings import apply_setting_callback, show_group_settings
 from raid_protection import handle_new_members
 from advanced_moderation import blacklist_command, nickname_command, report_command, reportclose_command, reports_command, role_command
 from system_roles import staff_command, myrole_command, staffinfo_command, setrole_command, staffremove_command, stafflog_command, rolehelp_command, syshealth_command, reporthelp_command, has_permission
+from command_center import commands_command, roleinfo_command, mypermissions_command, commandinfo_command
 from testing import create_test_command, add_question_command, send_test_command, test_results_command, handle_test_start, test_answer_callback
 from chat_roles import roles_command, newrole_command, delrole_command, set_chat_role_command, remove_chat_role_command, editcmd_command, gm_command, rolelog_command, command_permissions_command
 from user_stats import ChatActivityMiddleware, user_stats_command
@@ -1866,6 +1867,10 @@ def create_dispatcher() -> Dispatcher:
     register_community_owner_handlers(dispatcher)
     dispatcher.message.register(cmd_start, Command("start"))
     dispatcher.message.register(cmd_help, Command("help"))
+    dispatcher.message.register(commands_command, Command("commands"))
+    dispatcher.message.register(roleinfo_command, Command("roleinfo"))
+    dispatcher.message.register(mypermissions_command, Command("mypermissions"))
+    dispatcher.message.register(commandinfo_command, Command("commandinfo"))
     dispatcher.message.register(cmd_profile, Command("profile"))
     dispatcher.message.register(cmd_punish, Command("punish"))
     dispatcher.message.register(user_stats_command, Command("stats"))
@@ -1920,13 +1925,16 @@ def create_dispatcher() -> Dispatcher:
     dispatcher.message.register(advanced_nickname_handler, Command("nick"))
     dispatcher.message.register(advanced_role_handler, Command("role"))
     dispatcher.message.register(system_staff_handler, Command("staff"))
+    dispatcher.message.register(system_staff_handler, Command("stafflist"))
     dispatcher.message.register(system_myrole_handler, Command("myrole"))
     dispatcher.message.register(system_staffinfo_handler, Command("staffinfo"))
     dispatcher.message.register(system_setrole_handler, Command("setrole"))
     dispatcher.message.register(system_staffremove_handler, Command("staffremove"))
     dispatcher.message.register(system_stafflog_handler, Command("stafflog"))
+    dispatcher.message.register(system_stafflog_handler, Command("staffhistory"))
     dispatcher.message.register(system_rolehelp_handler, Command("rolehelp"))
     dispatcher.message.register(system_syshealth_handler, Command("syshealth"))
+    dispatcher.message.register(system_syshealth_handler, Command("health"))
     dispatcher.message.register(system_reporthelp_handler, Command("reporthelp"))
     dispatcher.message.register(test_create_handler, Command("createtest"))
     dispatcher.message.register(test_add_question_handler, Command("testadd"))
@@ -2041,7 +2049,11 @@ async def main() -> None:
             BotCommand(command="points", description="Баланс баллов"),
             BotCommand(command="leaderboard", description="Рейтинг сообщества"),
             BotCommand(command="achievements", description="Мои достижения"),
-            BotCommand(command="help", description="Список команд"),
+            BotCommand(command="help", description="Общая справка"),
+            BotCommand(command="commands", description="Команды вашей роли"),
+            BotCommand(command="roleinfo", description="Информация о должности"),
+            BotCommand(command="mypermissions", description="Мои системные права"),
+            BotCommand(command="commandinfo", description="Справка по команде"),
             BotCommand(command="profile", description="Профиль форума"),
             BotCommand(command="punish", description="Проверить наказание"),
             BotCommand(command="stats", description="Статистика участника группы"),
@@ -2059,12 +2071,15 @@ async def main() -> None:
             BotCommand(command="role", description="Роли модерации"),
             BotCommand(command="myrole", description="Моя системная должность"),
             BotCommand(command="staff", description="Состав системной команды"),
+            BotCommand(command="stafflist", description="Список персонала"),
             BotCommand(command="staffinfo", description="Карточка сотрудника"),
             BotCommand(command="setrole", description="Назначить системную должность"),
             BotCommand(command="staffremove", description="Снять системную должность"),
             BotCommand(command="stafflog", description="Журнал назначений"),
+            BotCommand(command="staffhistory", description="История персонала"),
             BotCommand(command="rolehelp", description="Справка по должностям"),
             BotCommand(command="syshealth", description="Техническая диагностика"),
+            BotCommand(command="health", description="Проверить состояние системы"),
             BotCommand(command="reporthelp", description="Регламент обработки жалоб"),
             BotCommand(command="support", description="Открыть службу поддержки"),
             BotCommand(command="supportqueue", description="Очередь обращений поддержки"),
