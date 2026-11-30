@@ -80,6 +80,13 @@ async def ensure_staff_applications_schema() -> None:
                 f"ALTER TABLE staff_applications ALTER COLUMN {legacy_column} SET DEFAULT ''"
             )
 
+    # Older schemas enforced a non-empty experience value. The current form
+    # stores its text in application_text, so that legacy CHECK rejects valid
+    # inserts even when the unused legacy column has a default.
+    await pool.execute(
+        "ALTER TABLE staff_applications DROP CONSTRAINT IF EXISTS staff_applications_experience_check"
+    )
+
 
 async def apply_staff_command(message: Message) -> None:
     if not message.from_user:
