@@ -22,4 +22,4 @@ The landing page is available to everyone and links to the public-facing Store, 
 3. Keep `PANEL_ORIGIN` equal to the exact panel site's origin and keep `TELEGRAM_BOT_TOKEN` and `PANEL_SESSION_SECRET` configured on the backend.
 4. Open the menu button in Telegram to test both an ordinary account and an authorized staff account.
 
-The Store and Articles links are entry points to the public site. Their full catalog/editorial functionality is a separate implementation phase.
+The public Store and Articles pages now read the PostgreSQL-backed catalogue and published articles. Director-only content management is available in the closed panel. The first release does not process payments or paid orders.
