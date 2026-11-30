@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from html import escape
+import logging
 
 from aiogram import Dispatcher
 from aiogram.filters import Command
@@ -11,6 +12,8 @@ from aiogram.types import Message
 from database import database
 from staff_role_catalog import ROLE_CATALOG
 from system_roles import ROLES, has_permission
+
+LOGGER = logging.getLogger(__name__)
 
 
 def parse_staff_application(value: str) -> tuple[str, str] | None:
@@ -54,23 +57,28 @@ async def ensure_staff_applications_schema() -> None:
         CREATE INDEX IF NOT EXISTS staff_applications_user_idx
             ON staff_applications (user_id, created_at DESC);
     """)
-    # asyncpg does not accept anonymous DO blocks in this prepared multi-command
-    # execution. Detect and migrate the legacy column with separate SQL calls.
-    has_legacy_experience = await database._require_pool().fetchval(
-        """SELECT EXISTS (
-            SELECT 1 FROM information_schema.columns
-            WHERE table_schema = current_schema()
-              AND table_name = 'staff_applications'
-              AND column_name = 'experience'
-        )"""
-    )
-    if has_legacy_experience:
-        await database._require_pool().execute(
-            "UPDATE staff_applications SET experience = '' WHERE experience IS NULL"
+    # Legacy installations may still contain required columns that the current
+    # application form no longer writes. Give those columns safe defaults so
+    # inserts using the current schema remain compatible.
+    pool = database._require_pool()
+    for legacy_column in ("experience", "motivation"):
+        has_legacy_column = await pool.fetchval(
+            """SELECT EXISTS (
+                SELECT 1 FROM information_schema.columns
+                WHERE table_schema = current_schema()
+                  AND table_name = 'staff_applications'
+                  AND column_name = $1
+            )""",
+            legacy_column,
         )
-        await database._require_pool().execute(
-            "ALTER TABLE staff_applications ALTER COLUMN experience SET DEFAULT ''"
-        )
+        if has_legacy_column:
+            # The column names come only from the fixed allow-list above.
+            await pool.execute(
+                f"UPDATE staff_applications SET {legacy_column} = '' WHERE {legacy_column} IS NULL"
+            )
+            await pool.execute(
+                f"ALTER TABLE staff_applications ALTER COLUMN {legacy_column} SET DEFAULT ''"
+            )
 
 
 async def apply_staff_command(message: Message) -> None:
@@ -96,14 +104,26 @@ async def apply_staff_command(message: Message) -> None:
             message.from_user.id, role_key, body,
         )
     except Exception:
-        pending = await pool.fetchval(
-            "SELECT id FROM staff_applications WHERE user_id = $1 AND status IN ('pending', 'reviewing')",
-            message.from_user.id,
-        )
+        try:
+            pending = await pool.fetchval(
+                "SELECT id FROM staff_applications WHERE user_id = $1 AND status IN ('pending', 'reviewing')",
+                message.from_user.id,
+            )
+        except Exception:
+            LOGGER.exception("Could not check for an existing staff application")
+            await message.answer(
+                "⚠️ Не удалось проверить предыдущие заявки. Попробуйте отправить заявку позже."
+            )
+            return
         if pending:
             await message.answer(f"У вас уже есть заявка #{pending} на рассмотрении.")
             return
-        raise
+        LOGGER.exception("Could not save staff application for user_id=%s", message.from_user.id)
+        await message.answer(
+            "⚠️ Не удалось сохранить заявку из-за ошибки базы данных. "
+            "Ошибка записана в журнал, повторите попытку позже."
+        )
+        return
     await message.answer(
         f"✅ Заявка <b>#{row['id']}</b> отправлена на рассмотрение.\n"
         f"Желаемая должность: <b>{escape(ROLE_CATALOG[role_key].title)}</b>. "
