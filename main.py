@@ -32,6 +32,7 @@ from chat_roles import roles_command, newrole_command, delrole_command, set_chat
 from user_stats import ChatActivityMiddleware, user_stats_command
 from group_info import admins_command, chatinfo_command, rules_command, setrules_command
 from support_system import ensure_support_schema, register_support_routes, register_support_bot
+from community_content import ensure_community_content_schema, register_content_routes
 from privacy_broadcast import ensure_privacy_schema, has_consent, has_subscription_choice, show_consent_prompt, show_subscription_prompt, register_privacy_broadcast_handlers
 from vip_stars import TIERS, ensure_vip_schema, register_vip_handlers, tier_price
 from vip_admin import ensure_vip_admin_schema, register_vip_admin_handlers
@@ -1068,6 +1069,7 @@ async def start_web_server(port: int, bot: Bot) -> web.AppRunner:
     app.router.add_post("/api/members/role/remove", panel_remove_member_role)
     app.router.add_post("/api/reports/{report_id:[0-9]+}/close", panel_close_report)
     register_support_routes(app)
+    register_content_routes(app)
     runner = web.AppRunner(app, access_log=LOGGER)
     await runner.setup()
 
@@ -2116,6 +2118,7 @@ async def main() -> None:
         await ensure_events_schema()
         await ensure_community_rewards_schema()
         await ensure_support_schema()
+        await ensure_community_content_schema()
         LOGGER.info("PostgreSQL connection established; support schema ready")
         runner = await start_web_server(port, bot)
         polling_lock_connection = await acquire_telegram_polling_lock()

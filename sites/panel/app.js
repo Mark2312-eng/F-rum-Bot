@@ -1,6 +1,6 @@
 const API="https://f-rum-bot.onrender.com";
 const $=id=>document.getElementById(id);
-let dashboardData=null, moderationData=null, peopleData=null, refreshing=false, refreshTimer=null, peopleLoading=false;
+let dashboardData=null, moderationData=null, peopleData=null, refreshing=false, refreshTimer=null, peopleLoading=false, panelPermissions={}, contentProducts=[], contentArticles=[];
 function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 function date(v){const d=new Date(v);return Number.isNaN(d.getTime())?"—":d.toLocaleString("ru-RU");}
 async function request(path,options={}){const headers={...(options.headers||{})};if(options.body)headers["Content-Type"]="application/json";const r=await fetch(API+path,{...options,credentials:"include",headers});if(!r.ok){let detail="";try{detail=(await r.json()).error||"";}catch{}throw new Error(detail||(r.status===401?"Сначала войдите через Telegram.":r.status===403?"У этого аккаунта нет доступа.":"Ошибка сервера ("+r.status+")."));}return r.status===204?null:r.json();}
@@ -76,7 +76,7 @@ async function loadPeople(){
   finally{peopleLoading=false;}
 }
 
-async function loadDashboard(){if(refreshing||$("dashboard").hidden)return;refreshing=true;$("refresh").disabled=true;$("refresh").textContent="Обновление…";try{const [d,m,b,s,a]=await Promise.all([request("/api/dashboard"),request("/api/moderation"),request("/api/blacklist/history").catch(()=>({events:[]})),request("/api/system/staff").catch(()=>null),request("/api/support/staff/applications").catch(()=>null)]);renderDashboard(d,m,b,s,a);await loadPeople();await loadSupportQueue();}catch(e){$("dashboard-error").textContent=e.message;if(e.message.includes("Сначала войдите"))stopAutoRefresh();}finally{refreshing=false;$("refresh").disabled=false;$("refresh").textContent="↻ Обновить";}}
+async function loadDashboard(){if(refreshing||$("dashboard").hidden)return;refreshing=true;$("refresh").disabled=true;$("refresh").textContent="Обновление…";try{const [d,m,b,s,a]=await Promise.all([request("/api/dashboard"),request("/api/moderation"),request("/api/blacklist/history").catch(()=>({events:[]})),request("/api/system/staff").catch(()=>null),request("/api/support/staff/applications").catch(()=>null)]);renderDashboard(d,m,b,s,a);await loadPeople();await loadSupportQueue();if(panelPermissions.owner)await loadContentAdmin();}catch(e){$("dashboard-error").textContent=e.message;if(e.message.includes("Сначала войдите"))stopAutoRefresh();}finally{refreshing=false;$("refresh").disabled=false;$("refresh").textContent="↻ Обновить";}}
 function startAutoRefresh(){stopAutoRefresh();refreshTimer=setInterval(()=>{if(!document.hidden)loadDashboard();},60000);}
 function stopAutoRefresh(){if(refreshTimer){clearInterval(refreshTimer);refreshTimer=null;}}
 function exportCsv(){const tables=[...document.querySelectorAll(".table-wrap table")];if(!tables.length){toast("Нет данных для экспорта.","error");return;}const lines=[];for(const t of tables){const title=t.closest(".block")?.querySelector("h2")?.textContent||"Раздел";lines.push([title]);for(const row of t.querySelectorAll("tr")){if(row.hidden)continue;const cells=[...row.querySelectorAll("th,td")].map(cell=>{let value=cell.innerText.replace(/\s+/g," ").trim();if(/^[=+@-]/.test(value))value="'"+value;return '"'+value.replace(/"/g,'""')+'"';});lines.push(cells);}lines.push([]);}const csv="\uFEFF"+lines.map(row=>row.join(";")).join("\r\n");const blob=new Blob([csv],{type:"text/csv;charset=utf-8"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="vise-russia-panel-"+new Date().toISOString().slice(0,10)+".csv";document.body.append(a);a.click();a.remove();URL.revokeObjectURL(url);toast("Экспорт CSV подготовлен.");}
@@ -106,7 +106,61 @@ function applyPanelPermissions(permissions){
     if (node) { node.hidden = !overviewVisible; node.style.display = overviewVisible ? "" : "none"; }
   }
 }
-async function init(){try{const me=await request("/api/me");if(me.authenticated){applyPanelPermissions(me.permissions||{});$("login-view").hidden=true;$("dashboard").hidden=false;await loadDashboard();startAutoRefresh();return;}const cfg=await request("/api/config");if(!cfg.bot_username){$("login-widget").innerHTML='<p class="notice">Вход пока не настроен. Проверьте PANEL_BOT_USERNAME и домен Telegram Login в BotFather.</p>';return;}const s=document.createElement("script");s.async=true;s.src="https://telegram.org/js/telegram-widget.js?22";s.dataset.telegramLogin=cfg.bot_username;s.dataset.size="large";s.dataset.radius="8";s.dataset.userpic="false";s.dataset.onauth="onTelegramAuth(user)";$("login-widget").replaceChildren(s);}catch(e){$("login-widget").innerHTML='<p class="notice">Не удалось загрузить авторизацию. Обновите страницу через минуту.</p>';$("message").textContent=e.message;}}
+
+async function loadContentAdmin(){
+  try{
+    const [products,articles]=await Promise.all([request("/api/content/admin/products"),request("/api/content/admin/articles")]);
+    contentProducts=products.products||[];
+    contentArticles=articles.articles||[];
+    renderProductAdmin();
+    renderArticleAdmin();
+  }catch(error){
+    $("product-admin-list").innerHTML='<p class="notice">'+esc(error.message)+'</p>';
+    $("article-admin-list").innerHTML='<p class="notice">'+esc(error.message)+'</p>';
+  }
+}
+function renderProductAdmin(){
+  $("product-admin-list").innerHTML=table(["Товар","Категория","Цена","Статус","Действие"],contentProducts.map(item=>'<tr><td>'+esc(item.title)+'<small>'+esc(item.slug)+'</small></td><td>'+esc(item.category||"—")+'</td><td>'+esc(item.price_label||"—")+'</td><td>'+ (item.is_active?'Активен':'Скрыт')+'</td><td><button class="button button-secondary product-edit" type="button" data-product-id="'+esc(item.id)+'">Изменить</button> <button class="button button-secondary product-toggle" type="button" data-product-id="'+esc(item.id)+'">'+(item.is_active?'Скрыть':'Показать')+'</button></td></tr>'));
+}
+function renderArticleAdmin(){
+  $("article-admin-list").innerHTML=table(["Статья","Категория","Статус","Действие"],contentArticles.map(item=>{
+    let actions='<button class="button button-secondary article-edit" type="button" data-article-id="'+esc(item.id)+'">Изменить</button> ';
+    if(item.status!=="published")actions+='<button class="button button-secondary article-publish" type="button" data-article-id="'+esc(item.id)+'">Опубликовать</button>';
+    if(item.status==="published")actions+='<button class="button button-secondary article-archive" type="button" data-article-id="'+esc(item.id)+'">В архив</button>';
+    return '<tr><td>'+esc(item.title)+'<small>'+esc(item.slug)+'</small></td><td>'+esc(item.category||"—")+'</td><td>'+esc(item.status)+'</td><td>'+actions+'</td></tr>';
+  }));
+}
+$("product-form").addEventListener("submit",async event=>{
+  event.preventDefault();const form=event.currentTarget;const data=Object.fromEntries(new FormData(form).entries());const id=data.id;delete data.id;data.sort_order=Number(data.sort_order||0);data.is_active=data.is_active==="true";
+  const button=form.querySelector('button[type="submit"]');button.disabled=true;
+  try{await request(id?"/api/content/admin/products/"+id:"/api/content/admin/products",{method:id?"PATCH":"POST",body:JSON.stringify(data)});form.reset();form.elements.sort_order.value="0";form.elements.is_active.value="true";button.textContent="Добавить товар";toast(id?"Изменения товара сохранены.":"Товар добавлен в каталог.");await loadContentAdmin();}
+  catch(error){toast(error.message,"error");}finally{button.disabled=false;}
+});
+$("article-form").addEventListener("submit",async event=>{
+  event.preventDefault();const form=event.currentTarget;const data=Object.fromEntries(new FormData(form).entries());const id=data.id;delete data.id;
+  const button=form.querySelector('button[type="submit"]');button.disabled=true;
+  try{await request(id?"/api/content/admin/articles/"+id:"/api/content/admin/articles",{method:id?"PATCH":"POST",body:JSON.stringify(data)});form.reset();button.textContent="Сохранить черновик";toast(id?"Изменения статьи сохранены.":"Черновик статьи сохранён.");await loadContentAdmin();}
+  catch(error){toast(error.message,"error");}finally{button.disabled=false;}
+});
+$("product-admin-list").addEventListener("click",async event=>{
+  const edit=event.target.closest(".product-edit");
+  if(edit){const item=contentProducts.find(product=>String(product.id)===edit.dataset.productId);if(!item)return;const form=$("product-form");for(const key of ["id","slug","title","category","price_label","image_url","description","sort_order"])form.elements[key].value=item[key]??"";form.elements.is_active.value=String(item.is_active);form.querySelector('button[type="submit"]').textContent="Сохранить товар";form.scrollIntoView({behavior:"smooth",block:"center"});return;}
+  const button=event.target.closest(".product-toggle");if(!button)return;
+  const item=contentProducts.find(product=>String(product.id)===button.dataset.productId);if(!item)return;
+  button.disabled=true;
+  try{await request("/api/content/admin/products/"+item.id,{method:"PATCH",body:JSON.stringify({...item,is_active:!item.is_active})});toast("Видимость товара обновлена.");await loadContentAdmin();}
+  catch(error){toast(error.message,"error");button.disabled=false;}
+});
+$("article-admin-list").addEventListener("click",async event=>{
+  const edit=event.target.closest(".article-edit");
+  if(edit){const item=contentArticles.find(article=>String(article.id)===edit.dataset.articleId);if(!item)return;const form=$("article-form");for(const key of ["id","slug","title","category","cover_url","excerpt","body"])form.elements[key].value=item[key]??"";form.querySelector('button[type="submit"]').textContent="Сохранить изменения";form.scrollIntoView({behavior:"smooth",block:"center"});return;}
+  const publish=event.target.closest(".article-publish");const archive=event.target.closest(".article-archive");const button=publish||archive;if(!button)return;
+  button.disabled=true;const id=button.dataset.articleId;
+  try{await request("/api/content/admin/articles/"+id+(publish?"/publish":"/archive"),{method:"POST"});toast(publish?"Статья опубликована.":"Статья перемещена в архив.");await loadContentAdmin();}
+  catch(error){toast(error.message,"error");button.disabled=false;}
+});
+
+async function init(){try{const me=await request("/api/me");if(me.authenticated){panelPermissions=me.permissions||{};applyPanelPermissions(panelPermissions);$("login-view").hidden=true;$("dashboard").hidden=false;await loadDashboard();startAutoRefresh();return;}const cfg=await request("/api/config");if(!cfg.bot_username){$("login-widget").innerHTML='<p class="notice">Вход пока не настроен. Проверьте PANEL_BOT_USERNAME и домен Telegram Login в BotFather.</p>';return;}const s=document.createElement("script");s.async=true;s.src="https://telegram.org/js/telegram-widget.js?22";s.dataset.telegramLogin=cfg.bot_username;s.dataset.size="large";s.dataset.radius="8";s.dataset.userpic="false";s.dataset.onauth="onTelegramAuth(user)";$("login-widget").replaceChildren(s);}catch(e){$("login-widget").innerHTML='<p class="notice">Не удалось загрузить авторизацию. Обновите страницу через минуту.</p>';$("message").textContent=e.message;}}
 $("logout").addEventListener("click",async()=>{try{stopAutoRefresh();await request("/api/logout",{method:"POST"});location.reload();}catch(e){$("dashboard-error").textContent=e.message;}});
 $("refresh").addEventListener("click",loadDashboard);$("export-csv").addEventListener("click",exportCsv);$("table-search").addEventListener("input",updateSearch);
 $("reports-table").addEventListener("click",async event=>{const button=event.target.closest(".close-report");if(!button)return;const id=button.dataset.reportId;if(!id)return;button.disabled=true;button.textContent="Закрываем…";try{await request("/api/reports/"+encodeURIComponent(id)+"/close",{method:"POST"});toast("Жалоба #"+id+" закрыта.");await loadDashboard();}catch(e){$("dashboard-error").textContent=e.message;button.disabled=false;button.textContent="Закрыть";}});
