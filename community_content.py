@@ -433,7 +433,7 @@ async def public_order_create(request: web.Request) -> web.Response:
         telegram_username,
     )
     if recent >= 3:
-        return _json_error("Слишком много активных заявок. Попробуйте позже.", 429)
+        return _json_error("Слишком много заявок за короткое время. Попробуйте позже.", 429)
     row = await pool.fetchrow(
         """INSERT INTO zentrix_orders(product_id,product_title,telegram_username,note)
            VALUES($1,$2,$3,$4) RETURNING id,status,created_at""",
