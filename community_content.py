@@ -32,7 +32,7 @@ def _safe_url(value: object, *, required: bool = False) -> str:
     if not value:
         return ""
     parsed = urlparse(value)
-    if parsed.scheme not in {"https", "http"} or not parsed.netloc or parsed.username or parsed.password:
+    if parsed.scheme != "https" or not parsed.netloc or parsed.username or parsed.password:
         raise ValueError("Ссылка должна начинаться с https:// или http://.")
     return value
 
