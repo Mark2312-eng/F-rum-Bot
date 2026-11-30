@@ -388,7 +388,11 @@ def _make_panel_session(user_id: int) -> str:
 
 
 def _panel_user(request: web.Request) -> int | None:
+    """Resolve a signed panel session from a same-site cookie or Mini App bearer header."""
     token = request.cookies.get("panel_session", "")
+    authorization = request.headers.get("Authorization", "")
+    if authorization.startswith("Bearer "):
+        token = authorization[7:].strip() or token
     try:
         user_text, expires_text, signature = token.split(".", 2)
         payload = f"{user_text}.{expires_text}"
@@ -404,7 +408,7 @@ def _panel_user(request: web.Request) -> int | None:
 async def panel_options(request: web.Request) -> web.Response:
     response = web.Response(status=204)
     response.headers["Access-Control-Allow-Methods"] = "GET,POST,PATCH,OPTIONS"
-    response.headers["Access-Control-Allow-Headers"] = "Content-Type"
+    response.headers["Access-Control-Allow-Headers"] = "Content-Type, Authorization"
     response.headers["Access-Control-Max-Age"] = "600"
     return _panel_cors(request, response)
 
@@ -459,9 +463,10 @@ async def panel_login(request: web.Request) -> web.Response:
             break
     if not (is_owner or has_panel_access):
         raise web.HTTPForbidden(text="У этого аккаунта нет доступа к панели.")
-    response = web.json_response({"ok": True})
+    session_token = _make_panel_session(user_id)
+    response = web.json_response({"ok": True, "session_token": session_token})
     response.set_cookie(
-        "panel_session", _make_panel_session(user_id),
+        "panel_session", session_token,
         max_age=3600, httponly=True, secure=True, samesite="None", path="/",
     )
     return _panel_cors(request, response)
