@@ -456,6 +456,9 @@ def _telegram_webapp_data_valid(init_data: str, bot_token: str) -> dict | None:
         if len(data) != len(pairs):
             return None
         received_hash = data.pop("hash", "")
+        # Telegram may also attach an Ed25519 signature intended for third-party
+        # validation; bot-token HMAC validation excludes that field.
+        data.pop("signature", None)
         if not isinstance(received_hash, str) or len(received_hash) != 64:
             return None
         data_check = "\n".join(f"{key}={data[key]}" for key in sorted(data))
