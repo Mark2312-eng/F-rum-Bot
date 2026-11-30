@@ -434,9 +434,13 @@ async def panel_login(request: web.Request) -> web.Response:
         raise web.HTTPUnauthorized(text="Эти данные входа уже использованы. Откройте вход через Telegram заново.")
     owner_id = int(os.getenv("OWNER_TELEGRAM_ID", "0") or "0")
     is_owner = admin_id.isdigit() and user_id == int(admin_id)
-    is_support_staff = await has_permission(user_id, owner_id, "support")
-    can_view_panel = await has_permission(user_id, owner_id, "staff_view")
-    if not (is_owner or is_support_staff or can_view_panel):
+    panel_permissions = ("staff_view", "moderation", "reports", "support", "testing_review", "testing_manage")
+    has_panel_access = False
+    for permission in panel_permissions:
+        if await has_permission(user_id, owner_id, permission):
+            has_panel_access = True
+            break
+    if not (is_owner or has_panel_access):
         raise web.HTTPForbidden(text="У этого аккаунта нет доступа к панели.")
     response = web.json_response({"ok": True})
     response.set_cookie(
@@ -507,7 +511,13 @@ async def panel_miniapp_login(request: web.Request) -> web.Response:
     owner_id = int(os.getenv("OWNER_TELEGRAM_ID", "0") or "0")
     admin_id = os.getenv("ADMIN_TELEGRAM_ID", "").strip()
     is_owner = admin_id.isdigit() and user_id == int(admin_id)
-    if not (is_owner or await has_permission(user_id, owner_id, "support") or await has_permission(user_id, owner_id, "staff_view")):
+    panel_permissions = ("staff_view", "moderation", "reports", "support", "testing_review", "testing_manage")
+    has_panel_access = False
+    for permission in panel_permissions:
+        if await has_permission(user_id, owner_id, permission):
+            has_panel_access = True
+            break
+    if not (is_owner or has_panel_access):
         raise web.HTTPForbidden(text="У этого аккаунта нет доступа к закрытой панели ZENTRIX.")
     auth_date = int(data["auth_date"])
     if not PANEL_LOGIN_REPLAY_GUARD.consume(data, expires_at=auth_date + 600, now=int(time.time())):
@@ -559,7 +569,9 @@ async def panel_dashboard(request: web.Request) -> web.Response:
         response = web.json_response({"error": "Требуется авторизация."}, status=401)
         return _panel_cors(request, response)
     owner_id = int(os.getenv("OWNER_TELEGRAM_ID", "0") or "0")
-    if not await has_permission(user_id, owner_id, "staff_view"):
+    can_view_overview = await has_permission(user_id, owner_id, "staff_view")
+    can_review_tests = await has_permission(user_id, owner_id, "testing_review") or await has_permission(user_id, owner_id, "testing_manage")
+    if not (can_view_overview or can_review_tests):
         return _panel_cors(request, web.json_response({"chats": [], "tests": [], "results": []}))
     pool = database._require_pool()
     chats = await pool.fetch(
@@ -579,8 +591,8 @@ async def panel_dashboard(request: web.Request) -> web.Response:
            ORDER BY r.created_at DESC LIMIT 50"""
     )
     payload = {
-        "chats": [{"chat_id": row["chat_id"], "title": row["title"],
-                   "moderation_mode": row["moderation_mode"]} for row in chats],
+        "chats": ([{"chat_id": row["chat_id"], "title": row["title"],
+                   "moderation_mode": row["moderation_mode"]} for row in chats] if can_view_overview else []),
         "tests": [{"id": row["id"], "title": row["title"], "chat_id": row["chat_id"],
                    "role_key": row["role_key"], "pass_score": row["pass_score"],
                    "is_active": row["is_active"], "attempts": row["attempts"],
