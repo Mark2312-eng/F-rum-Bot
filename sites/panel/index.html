@@ -43,11 +43,11 @@
         <div class="dash-actions"><span class="live-label"><span class="status-dot"></span> СЕССИЯ АКТИВНА</span><button id="refresh" class="button button-secondary" type="button">↻ Обновить</button><button id="export-csv" class="button button-quiet" type="button">↓ Экспорт CSV</button><button id="logout" class="button button-quiet" type="button">Выйти</button></div>
       </div>
       <nav class="dash-nav" aria-label="Разделы панели">
-        <div class="nav-group"><span>📍 Обзор</span><a class="active" href="#overview">Сводка</a><a href="#groups">Группы</a></div>
-        <div class="nav-group"><span>🛡 Модерация</span><a href="#reports">Жалобы</a><a href="#members">Участники</a><a href="#audit">Журнал</a><a href="#blacklist-audit">Чёрный список</a></div>
-        <div class="nav-group"><span>👥 Персонал</span><a href="#people">Роли групп</a><a href="#system-staff">Команда</a><a href="#staff-applications">Заявки</a></div>
-        <div class="nav-group"><span>🎓 Проверки</span><a href="#tests">Тесты</a><a href="#results">Результаты</a></div>
-        <div class="nav-group"><span>💬 Связь</span><a href="#support">Поддержка</a></div>
+        <div class="nav-group"><span>📍 Обзор</span><a class="active" href="#overview" data-panel-section="overview" data-panel-permission="staff_view">Сводка</a><a href="#groups" data-panel-section="groups" data-panel-permission="staff_view">Группы</a></div>
+        <div class="nav-group"><span>🛡 Модерация</span><a href="#reports" data-panel-section="reports" data-panel-permission="moderation|reports">Жалобы</a><a href="#members" data-panel-section="members" data-panel-permission="moderation">Участники</a><a href="#audit" data-panel-section="audit" data-panel-permission="moderation">Журнал</a><a href="#blacklist-audit" data-panel-section="blacklist-audit" data-panel-permission="owner">Чёрный список</a></div>
+        <div class="nav-group"><span>👥 Персонал</span><a href="#people" data-panel-section="people" data-panel-permission="owner">Роли групп</a><a href="#system-staff" data-panel-section="system-staff" data-panel-permission="owner">Команда</a><a href="#staff-applications" data-panel-section="staff-applications" data-panel-permission="support|owner">Заявки</a></div>
+        <div class="nav-group"><span>🎓 Проверки</span><a href="#tests" data-panel-section="tests" data-panel-permission="testing_review|testing_manage|staff_view">Тесты</a><a href="#results" data-panel-section="results" data-panel-permission="testing_review|testing_manage|staff_view">Результаты</a></div>
+        <div class="nav-group"><span>💬 Связь</span><a href="#support" data-panel-section="support" data-panel-permission="support">Поддержка</a></div>
       </nav>
       <div id="overview" class="section-label"><span>01 / СВОДКА</span><span id="updated-at">Загрузка данных…</span></div>
       <div id="stats" class="stats" aria-live="polite"></div>
