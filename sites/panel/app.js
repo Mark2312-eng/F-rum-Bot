@@ -120,13 +120,13 @@ async function loadContentAdmin(){
   }
 }
 function renderProductAdmin(){
-  $("product-admin-list").innerHTML=table(["Товар","Категория","Цена","Статус","Действие"],contentProducts.map(item=>'<tr><td>'+esc(item.title)+'<small>'+esc(item.slug)+'</small></td><td>'+esc(item.category||"—")+'</td><td>'+esc(item.price_label||"—")+'</td><td>'+ (item.is_active?'Активен':'Скрыт')+'</td><td><button class="button button-secondary product-toggle" type="button" data-product-id="'+esc(item.id)+'">'+(item.is_active?'Скрыть':'Показать')+'</button></td></tr>'));
+  $("product-admin-list").innerHTML=table(["Товар","Категория","Цена","Статус","Действие"],contentProducts.map(item=>'<tr><td>'+esc(item.title)+'<small>'+esc(item.slug)+'</small></td><td>'+esc(item.category||"—")+'</td><td>'+esc(item.price_label||"—")+'</td><td>'+ (item.is_active?'Активен':'Скрыт')+'</td><td><button class="button button-secondary product-edit" type="button" data-product-id="'+esc(item.id)+'">Изменить</button> <button class="button button-secondary product-toggle" type="button" data-product-id="'+esc(item.id)+'">'+(item.is_active?'Скрыть':'Показать')+'</button></td></tr>'));
 }
 function renderArticleAdmin(){
   $("article-admin-list").innerHTML=table(["Статья","Категория","Статус","Действие"],contentArticles.map(item=>{
     let actions='<button class="button button-secondary article-edit" type="button" data-article-id="'+esc(item.id)+'">Изменить</button> ';
     if(item.status!=="published")actions+='<button class="button button-secondary article-publish" type="button" data-article-id="'+esc(item.id)+'">Опубликовать</button>';
-    if(item.status==="published")actions='<button class="button button-secondary article-archive" type="button" data-article-id="'+esc(item.id)+'">В архив</button>';
+    if(item.status==="published")actions+='<button class="button button-secondary article-archive" type="button" data-article-id="'+esc(item.id)+'">В архив</button>';
     return '<tr><td>'+esc(item.title)+'<small>'+esc(item.slug)+'</small></td><td>'+esc(item.category||"—")+'</td><td>'+esc(item.status)+'</td><td>'+actions+'</td></tr>';
   }));
 }
