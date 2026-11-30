@@ -33,7 +33,7 @@ def _safe_url(value: object, *, required: bool = False) -> str:
         return ""
     parsed = urlparse(value)
     if parsed.scheme != "https" or not parsed.netloc or parsed.username or parsed.password:
-        raise ValueError("Ссылка должна начинаться с https:// или http://.")
+        raise ValueError("Ссылка должна начинаться с https://.")
     return value
 
 
@@ -301,7 +301,7 @@ async def admin_article_update(request: web.Request) -> web.Response:
         slug = _slug(data.get("slug"))
         title = _text(data.get("title"), MAX_TITLE, required=True)
         excerpt = _text(data.get("excerpt", ""), 500)
-        body = _text(data.get("body", ""), MAX_ARTICLE_BODY)
+        body = _text(data.get("body", ""), MAX_ARTICLE_BODY, required=True)
         category = _text(data.get("category", ""), 80)
         cover_url = _safe_url(data.get("cover_url", ""))
     except (ValueError, TypeError) as exc:
