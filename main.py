@@ -522,7 +522,26 @@ async def panel_miniapp_login(request: web.Request) -> web.Response:
 
 async def panel_me(request: web.Request) -> web.Response:
     user_id = _panel_user(request)
-    response = web.json_response({"authenticated": user_id is not None, "user_id": user_id})
+    permissions = {
+        "owner": False, "staff_view": False, "moderation": False,
+        "reports": False, "support": False, "testing_review": False,
+        "testing_manage": False, "technical": False, "organizations": False,
+        "settings": False,
+    }
+    if user_id is not None:
+        owner_raw = os.getenv("OWNER_TELEGRAM_ID", "").strip()
+        owner_id = int(owner_raw) if owner_raw.isdigit() else 0
+        permissions["owner"] = bool(owner_id and user_id == owner_id)
+        if permissions["owner"]:
+            permissions = {key: True for key in permissions}
+        elif owner_id:
+            for key in permissions:
+                if key != "owner":
+                    permissions[key] = await has_permission(user_id, owner_id, key)
+    response = web.json_response({
+        "authenticated": user_id is not None, "user_id": user_id,
+        "permissions": permissions,
+    })
     return _panel_cors(request, response)
 
 
