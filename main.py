@@ -1973,14 +1973,14 @@ async def chat_gm_handler(message: Message) -> None:
 
 
 async def unavailable_command_handler(message: Message) -> None:
-    """Explain when a command is unknown, unavailable, or restricted."""
+    """Reply once when a slash command has no registered handler."""
     if not message.text or not message.text.lstrip().startswith("/"):
         return
-    command = message.text.lstrip().split(maxsplit=1)[0]
+    command = message.text.lstrip().split(maxsplit=1)[0].split("@", 1)[0]
     await message.answer(
-        "🔒 <b>Команда недоступна</b>\n\n"
-        f"Команда <code>{escape(command)}</code> не найдена или доступ к ней ограничен.\n"
-        "Проверьте написание команды и свою роль. Список доступных функций: /help",
+        "❔ <b>Команда не найдена в базе ZENTRIX</b>\n\n"
+        f"Команда <code>{escape(command)}</code> не зарегистрирована.\n"
+        "Проверьте написание или откройте список доступных команд: /commands.",
         parse_mode="HTML",
     )
 
