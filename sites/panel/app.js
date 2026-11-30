@@ -134,11 +134,13 @@ function renderOrdersAdmin(){
   }));
 }
 function renderArticleAdmin(){
-  $("article-admin-list").innerHTML=table(["Статья","Категория","Статус","Действие"],contentArticles.map(item=>{
+  $("article-admin-list").innerHTML=table(["Статья","Категория","Статус","Telegraph","Действие"],contentArticles.map(item=>{
     let actions='<button class="button button-secondary article-edit" type="button" data-article-id="'+esc(item.id)+'">Изменить</button> ';
-    if(item.status!=="published")actions+='<button class="button button-secondary article-publish" type="button" data-article-id="'+esc(item.id)+'">Опубликовать</button>';
+    if(item.status!=="published")actions+='<button class="button button-secondary article-publish" type="button" data-article-id="'+esc(item.id)+'">Опубликовать на сайте</button>';
     if(item.status==="published")actions+='<button class="button button-secondary article-archive" type="button" data-article-id="'+esc(item.id)+'">В архив</button>';
-    return '<tr><td>'+esc(item.title)+'<small>'+esc(item.slug)+'</small></td><td>'+esc(item.category||"—")+'</td><td>'+esc(item.status)+'</td><td>'+actions+'</td></tr>';
+    actions+='<button class="button button-secondary article-telegraph" type="button" data-article-id="'+esc(item.id)+'">'+(item.telegraph_url?"Обновить Telegraph":"Опубликовать в Telegraph")+'</button>';
+    const telegraph=item.telegraph_url?'<a href="'+esc(item.telegraph_url)+'" target="_blank" rel="noopener noreferrer">Открыть ↗</a>':"—";
+    return '<tr><td>'+esc(item.title)+'<small>'+esc(item.slug)+'</small></td><td>'+esc(item.category||"—")+'</td><td>'+esc(item.status)+'</td><td>'+telegraph+'</td><td>'+actions+'</td></tr>';
   }));
 }
 $("product-form").addEventListener("submit",async event=>{
@@ -165,10 +167,18 @@ $("product-admin-list").addEventListener("click",async event=>{
 $("article-admin-list").addEventListener("click",async event=>{
   const edit=event.target.closest(".article-edit");
   if(edit){const item=contentArticles.find(article=>String(article.id)===edit.dataset.articleId);if(!item)return;const form=$("article-form");for(const key of ["id","slug","title","category","cover_url","excerpt","body"])form.elements[key].value=item[key]??"";form.querySelector('button[type="submit"]').textContent="Сохранить изменения";form.scrollIntoView({behavior:"smooth",block:"center"});return;}
-  const publish=event.target.closest(".article-publish");const archive=event.target.closest(".article-archive");const button=publish||archive;if(!button)return;
+  const publish=event.target.closest(".article-publish");const archive=event.target.closest(".article-archive");const telegraph=event.target.closest(".article-telegraph");const button=publish||archive||telegraph;if(!button)return;
   button.disabled=true;const id=button.dataset.articleId;
-  try{await request("/api/content/admin/articles/"+id+(publish?"/publish":"/archive"),{method:"POST"});toast(publish?"Статья опубликована.":"Статья перемещена в архив.");await loadContentAdmin();}
-  catch(error){toast(error.message,"error");button.disabled=false;}
+  try{
+    if(telegraph){
+      const result=await request("/api/content/admin/articles/"+id+"/telegraph",{method:"POST"});
+      toast(result.telegraph?.url?"Telegraph: публикация сохранена.":"Публикация выполнена.");
+    }else{
+      await request("/api/content/admin/articles/"+id+(publish?"/publish":"/archive"),{method:"POST"});
+      toast(publish?"Статья опубликована на сайте.":"Статья перемещена в архив.");
+    }
+    await loadContentAdmin();
+  }catch(error){toast(error.message,"error");button.disabled=false;}
 });
 
 $("orders-admin-list").addEventListener("change",async event=>{

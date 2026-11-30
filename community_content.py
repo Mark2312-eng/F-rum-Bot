@@ -11,6 +11,7 @@ from urllib.parse import urlparse
 from aiohttp import web
 
 from database import database
+from telegraph_api import TelegraphAPIError, publish_telegraph_page
 
 MAX_TITLE = 120
 MAX_DESCRIPTION = 6000
@@ -121,8 +122,12 @@ async def ensure_community_content_schema() -> None:
             author_id BIGINT NOT NULL,
             created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
             updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-            published_at TIMESTAMPTZ
+            published_at TIMESTAMPTZ,
+            telegraph_path TEXT NOT NULL DEFAULT '',
+            telegraph_url TEXT NOT NULL DEFAULT ''
         );
+        ALTER TABLE zentrix_articles ADD COLUMN IF NOT EXISTS telegraph_path TEXT NOT NULL DEFAULT '';
+        ALTER TABLE zentrix_articles ADD COLUMN IF NOT EXISTS telegraph_url TEXT NOT NULL DEFAULT '';
         CREATE INDEX IF NOT EXISTS zentrix_articles_public_idx
             ON zentrix_articles(status, published_at DESC);
         CREATE TABLE IF NOT EXISTS zentrix_orders (
@@ -269,7 +274,7 @@ async def admin_articles_list(request: web.Request) -> web.Response:
     _admin_user(request)
     pool = database._require_pool()
     rows = await pool.fetch(
-        "SELECT id,slug,title,excerpt,body,category,cover_url,status,created_at,updated_at,published_at FROM zentrix_articles ORDER BY updated_at DESC LIMIT 300"
+        "SELECT id,slug,title,excerpt,body,category,cover_url,status,created_at,updated_at,published_at,telegraph_path,telegraph_url FROM zentrix_articles ORDER BY updated_at DESC LIMIT 300"
     )
     return web.json_response({"articles": [
         {**dict(row),
@@ -360,6 +365,44 @@ async def admin_article_publish(request: web.Request) -> web.Response:
     return web.json_response({"article": result})
 
 
+async def admin_article_telegraph_publish(request: web.Request) -> web.Response:
+    _admin_user(request)
+    try:
+        article_id = int(request.match_info["article_id"])
+    except ValueError:
+        raise web.HTTPBadRequest(text="Некорректный ID статьи.")
+
+    access_token = os.getenv("TELEGRAPH_ACCESS_TOKEN", "").strip()
+    if not access_token:
+        return _json_error("Интеграция Telegraph не настроена: добавьте TELEGRAPH_ACCESS_TOKEN в Render.", 503)
+
+    pool = database._require_pool()
+    article = await pool.fetchrow(
+        """SELECT id,title,excerpt,body,cover_url,telegraph_path
+           FROM zentrix_articles WHERE id=$1""",
+        article_id,
+    )
+    if article is None:
+        raise web.HTTPNotFound(text="Статья не найдена.")
+    try:
+        page = await publish_telegraph_page(
+            access_token, article["title"], article["body"],
+            excerpt=article["excerpt"], cover_url=article["cover_url"],
+            page_path=article["telegraph_path"] or None,
+        )
+    except ValueError as exc:
+        return _json_error(str(exc))
+    except TelegraphAPIError as exc:
+        return _json_error(str(exc), 502)
+
+    await pool.execute(
+        """UPDATE zentrix_articles
+           SET telegraph_path=$2,telegraph_url=$3,updated_at=NOW()
+           WHERE id=$1""",
+        article_id, page["path"], page["url"],
+    )
+    return web.json_response({"telegraph": page})
+
 async def admin_article_archive(request: web.Request) -> web.Response:
     _admin_user(request)
     try:
@@ -391,6 +434,7 @@ def register_content_routes(app: web.Application) -> None:
     app.router.add_post("/api/content/admin/articles", admin_article_create)
     app.router.add_patch("/api/content/admin/articles/{article_id:[0-9]+}", admin_article_update)
     app.router.add_post("/api/content/admin/articles/{article_id:[0-9]+}/publish", admin_article_publish)
+    app.router.add_post("/api/content/admin/articles/{article_id:[0-9]+}/telegraph", admin_article_telegraph_publish)
     app.router.add_post("/api/content/admin/articles/{article_id:[0-9]+}/archive", admin_article_archive)
 
 
