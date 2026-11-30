@@ -252,7 +252,7 @@ async def admin_articles_list(request: web.Request) -> web.Response:
     _admin_user(request)
     pool = database._require_pool()
     rows = await pool.fetch(
-        "SELECT id,slug,title,excerpt,category,status,created_at,updated_at,published_at FROM zentrix_articles ORDER BY updated_at DESC LIMIT 300"
+        "SELECT id,slug,title,excerpt,body,category,cover_url,status,created_at,updated_at,published_at FROM zentrix_articles ORDER BY updated_at DESC LIMIT 300"
     )
     return web.json_response({"articles": [
         {**dict(row),
