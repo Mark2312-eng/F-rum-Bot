@@ -521,8 +521,9 @@ class UnavailableCommandHandlerTests(unittest.IsolatedAsyncioTestCase):
         message.answer.assert_awaited_once()
         response = message.answer.await_args.args[0]
         self.assertIn("Команда не найдена в базе ZENTRIX", response)
-        self.assertIn("/NOT_A_COMMAND@ZENTRIXBot", response)
-        self.assertIn("/help", response)
+        self.assertIn("/NOT_A_COMMAND</code>", response)
+        self.assertNotIn("@ZENTRIXBot", response)
+        self.assertIn("/commands", response)
         self.assertEqual(message.answer.await_args.kwargs["parse_mode"], "HTML")
 
     async def test_non_slash_message_is_ignored(self):
