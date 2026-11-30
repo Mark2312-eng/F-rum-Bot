@@ -69,7 +69,7 @@ class ContentValidationTests(unittest.TestCase):
 
     def test_telegraph_content_preserves_paragraphs_and_cover(self):
         content = build_telegraph_content(
-            "First line\\nSecond line\\n\\nSecond paragraph",
+            "First line\nSecond line\n\nSecond paragraph",
             excerpt="Short intro",
             cover_url="https://example.com/cover.jpg",
         )
