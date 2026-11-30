@@ -523,7 +523,7 @@ async def panel_miniapp_login(request: web.Request) -> web.Response:
 async def panel_me(request: web.Request) -> web.Response:
     user_id = _panel_user(request)
     permissions = {
-        "owner": False, "staff_view": False, "moderation": False,
+        "owner": False, "staff_view": False, "staff_manage": False, "moderation": False,
         "reports": False, "support": False, "testing_review": False,
         "testing_manage": False, "technical": False, "organizations": False,
         "settings": False,
