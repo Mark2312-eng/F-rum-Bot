@@ -16,7 +16,7 @@ import asyncpg
 from aiogram import Bot, Dispatcher, F
 from aiogram.exceptions import TelegramBadRequest
 from aiogram.filters import Command
-from aiogram.types import BotCommand, CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message, WebAppInfo
+from aiogram.types import BotCommand, CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message
 from aiohttp import web
 from dotenv import load_dotenv
 
@@ -263,8 +263,6 @@ def build_main_keyboard(forum_url: str, is_owner: bool = False, panel_access: bo
         [InlineKeyboardButton(text="📊 Статистика форума", callback_data="menu:stats")],
     ]
     panel_url = os.getenv("PANEL_ORIGIN", "").strip().rstrip("/")
-    if panel_access and panel_url.startswith("https://"):
-        rows.append([InlineKeyboardButton(text="🖥 Открыть Mini App ZENTRIX", web_app=WebAppInfo(url=panel_url))])
     if is_owner:
         rows.append([InlineKeyboardButton(text="⚙️ Панель владельца", callback_data="owner_panel")])
     rows.append([InlineKeyboardButton(text="🌐 Открыть форум", url=forum_url)])
