@@ -9,7 +9,7 @@ import os
 import time
 from datetime import datetime, timezone
 from html import escape
-from urllib.parse import urljoin, urlsplit
+from urllib.parse import parse_qsl, urljoin, urlsplit
 
 import aiohttp
 import asyncpg
@@ -438,6 +438,77 @@ async def panel_login(request: web.Request) -> web.Response:
     can_view_panel = await has_permission(user_id, owner_id, "staff_view")
     if not (is_owner or is_support_staff or can_view_panel):
         raise web.HTTPForbidden(text="У этого аккаунта нет доступа к панели.")
+    response = web.json_response({"ok": True})
+    response.set_cookie(
+        "panel_session", _make_panel_session(user_id),
+        max_age=3600, httponly=True, secure=True, samesite="None", path="/",
+    )
+    return _panel_cors(request, response)
+
+
+def _telegram_webapp_data_valid(init_data: str, bot_token: str) -> dict | None:
+    """Validate Telegram Mini App initData and return its signed fields."""
+    if not init_data or len(init_data) > 8192:
+        return None
+    try:
+        pairs = parse_qsl(init_data, keep_blank_values=True, strict_parsing=True)
+        data = dict(pairs)
+        if len(data) != len(pairs):
+            return None
+        received_hash = data.pop("hash", "")
+        if not isinstance(received_hash, str) or len(received_hash) != 64:
+            return None
+        data_check = "\n".join(f"{key}={data[key]}" for key in sorted(data))
+        secret_key = hmac.new(b"WebAppData", bot_token.encode("utf-8"), hashlib.sha256).digest()
+        expected = hmac.new(secret_key, data_check.encode("utf-8"), hashlib.sha256).hexdigest()
+        if not hmac.compare_digest(expected, received_hash):
+            return None
+        auth_date = int(data.get("auth_date", "0"))
+        user = json.loads(data.get("user", "{}"))
+        user_id = int(user.get("id", 0)) if isinstance(user, dict) else 0
+        if user_id <= 0 or not 0 <= int(time.time()) - auth_date <= 600:
+            return None
+        data["hash"] = received_hash
+        data["id"] = str(user_id)
+        return data
+    except (TypeError, ValueError, json.JSONDecodeError):
+        return None
+
+
+async def panel_miniapp_login(request: web.Request) -> web.Response:
+    """Authenticate a Telegram Mini App launch and issue the standard panel session."""
+    if request.headers.get("Origin", "") != _panel_origin(request) or not _panel_origin(request):
+        raise web.HTTPForbidden(text="Недопустимый источник запроса.")
+    remote = request.remote or "unknown"
+    if not PANEL_LOGIN_IP_LIMITER.allow(remote, limit=30, window_seconds=PANEL_LOGIN_WINDOW_SECONDS):
+        raise web.HTTPTooManyRequests(
+            text="Слишком много попыток входа. Попробуйте позже.",
+            headers={"Retry-After": str(PANEL_LOGIN_WINDOW_SECONDS)},
+        )
+    try:
+        payload = await request.json()
+    except (ValueError, json.JSONDecodeError):
+        raise web.HTTPBadRequest(text="Некорректные данные Mini App.")
+    if not isinstance(payload, dict) or not isinstance(payload.get("init_data"), str):
+        raise web.HTTPBadRequest(text="Отсутствуют данные запуска Telegram Mini App.")
+    bot_token = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
+    data = _telegram_webapp_data_valid(payload["init_data"], bot_token) if bot_token else None
+    if data is None:
+        raise web.HTTPUnauthorized(text="Не удалось подтвердить запуск через Telegram. Откройте Mini App заново.")
+    user_id = int(data["id"])
+    if not PANEL_LOGIN_USER_LIMITER.allow(str(user_id), limit=6, window_seconds=PANEL_LOGIN_WINDOW_SECONDS):
+        raise web.HTTPTooManyRequests(
+            text="Слишком много попыток входа для этого аккаунта. Попробуйте позже.",
+            headers={"Retry-After": str(PANEL_LOGIN_WINDOW_SECONDS)},
+        )
+    auth_date = int(data["auth_date"])
+    if not PANEL_LOGIN_REPLAY_GUARD.consume(data, expires_at=auth_date + 600, now=int(time.time())):
+        raise web.HTTPUnauthorized(text="Эти данные запуска уже использованы. Откройте Mini App заново.")
+    owner_id = int(os.getenv("OWNER_TELEGRAM_ID", "0") or "0")
+    admin_id = os.getenv("ADMIN_TELEGRAM_ID", "").strip()
+    is_owner = admin_id.isdigit() and user_id == int(admin_id)
+    if not (is_owner or await has_permission(user_id, owner_id, "support") or await has_permission(user_id, owner_id, "staff_view")):
+        raise web.HTTPForbidden(text="У этого аккаунта нет доступа к закрытой панели ZENTRIX.")
     response = web.json_response({"ok": True})
     response.set_cookie(
         "panel_session", _make_panel_session(user_id),
@@ -948,6 +1019,7 @@ async def start_web_server(port: int, bot: Bot) -> web.AppRunner:
     app.router.add_route("OPTIONS", "/api/{tail:.*}", panel_options)
     app.router.add_get("/api/config", panel_config)
     app.router.add_post("/api/auth/telegram", panel_login)
+    app.router.add_post("/api/auth/telegram-webapp", panel_miniapp_login)
     app.router.add_get("/api/me", panel_me)
     app.router.add_post("/api/logout", panel_logout)
     app.router.add_get("/api/dashboard", panel_dashboard)
