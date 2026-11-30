@@ -172,7 +172,13 @@ async def admin_products_list(request: web.Request) -> web.Response:
     _admin_user(request)
     pool = database._require_pool()
     rows = await pool.fetch("SELECT * FROM zentrix_products ORDER BY sort_order, created_at DESC LIMIT 300")
-    return web.json_response({"products": [dict(row) for row in rows]})
+    products = []
+    for row in rows:
+        item = dict(row)
+        item["created_at"] = row["created_at"].isoformat()
+        item["updated_at"] = row["updated_at"].isoformat()
+        products.append(item)
+    return web.json_response({"products": products})
 
 
 async def admin_product_create(request: web.Request) -> web.Response:
