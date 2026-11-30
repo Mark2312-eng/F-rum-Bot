@@ -7,6 +7,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from community_content import _panel_user, _safe_url, _slug, _telegram_handle, _text
+from telegraph_api import build_telegraph_content
 
 
 class ContentValidationTests(unittest.TestCase):
@@ -65,6 +66,21 @@ class ContentValidationTests(unittest.TestCase):
         with patch.dict(os.environ, {"PANEL_SESSION_SECRET": secret}):
             self.assertIsNone(_panel_user(request))
 
+
+    def test_telegraph_content_preserves_paragraphs_and_cover(self):
+        content = build_telegraph_content(
+            "First line\\nSecond line\\n\\nSecond paragraph",
+            excerpt="Short intro",
+            cover_url="https://example.com/cover.jpg",
+        )
+        self.assertEqual(content[0], {"tag": "img", "attrs": {"src": "https://example.com/cover.jpg"}})
+        self.assertEqual(content[1], {"tag": "p", "children": ["Short intro"]})
+        self.assertEqual(content[2]["children"], ["First line", {"tag": "br"}, "Second line"])
+        self.assertEqual(content[3]["children"], ["Second paragraph"])
+
+    def test_telegraph_content_rejects_empty_body(self):
+        with self.assertRaises(ValueError):
+            build_telegraph_content("  ")
 
 if __name__ == "__main__":
     unittest.main()
