@@ -504,14 +504,14 @@ async def panel_miniapp_login(request: web.Request) -> web.Response:
             text="Слишком много попыток входа для этого аккаунта. Попробуйте позже.",
             headers={"Retry-After": str(PANEL_LOGIN_WINDOW_SECONDS)},
         )
-    auth_date = int(data["auth_date"])
-    if not PANEL_LOGIN_REPLAY_GUARD.consume(data, expires_at=auth_date + 600, now=int(time.time())):
-        raise web.HTTPUnauthorized(text="Эти данные запуска уже использованы. Откройте Mini App заново.")
     owner_id = int(os.getenv("OWNER_TELEGRAM_ID", "0") or "0")
     admin_id = os.getenv("ADMIN_TELEGRAM_ID", "").strip()
     is_owner = admin_id.isdigit() and user_id == int(admin_id)
     if not (is_owner or await has_permission(user_id, owner_id, "support") or await has_permission(user_id, owner_id, "staff_view")):
         raise web.HTTPForbidden(text="У этого аккаунта нет доступа к закрытой панели ZENTRIX.")
+    auth_date = int(data["auth_date"])
+    if not PANEL_LOGIN_REPLAY_GUARD.consume(data, expires_at=auth_date + 600, now=int(time.time())):
+        raise web.HTTPUnauthorized(text="Эти данные запуска уже использованы. Откройте Mini App заново.")
     response = web.json_response({"ok": True})
     response.set_cookie(
         "panel_session", _make_panel_session(user_id),
