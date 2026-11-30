@@ -26,9 +26,9 @@ class ContentValidationTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             _text("123456", 5)
 
-    def test_url_allows_http_and_https_only(self):
+    def test_url_requires_safe_https_urls(self):
         self.assertEqual(_safe_url("https://example.com/image.png"), "https://example.com/image.png")
-        for value in ("javascript:alert(1)", "data:text/html,hi", "//example.com/a", "https:///missing-host"):
+        for value in ("http://example.com/image.png", "javascript:alert(1)", "data:text/html,hi", "//example.com/a", "https:///missing-host"):
             with self.subTest(value=value):
                 with self.assertRaises(ValueError):
                     _safe_url(value)
