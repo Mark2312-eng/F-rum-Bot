@@ -192,9 +192,7 @@ $("orders-refresh").addEventListener("click",loadContentAdmin);
 
 async function init(){
   try{
-    const webApp=window.Telegram?.WebApp;
-    if(webApp){webApp.ready();webApp.expand();}
-    // Reuse an existing signed session. An expired session must not block a fresh Telegram WebApp login.
+    // The admin panel is a regular website. Authenticate only with Telegram Login Widget.
     let existing=null;
     try{
       existing=await request("/api/me");
@@ -211,42 +209,23 @@ async function init(){
       startAutoRefresh();
       return;
     }
-    const initData=webApp?.initData;
-    if(initData){
-      $("login-widget").innerHTML='<p class="notice"><span class="spinner"></span> Подтверждаем вход через Telegram…</p>';
-      const auth=await request("/api/auth/telegram-webapp",{method:"POST",body:JSON.stringify({init_data:initData})});
-      if(auth.session_token)sessionStorage.setItem("zentrix_panel_session",auth.session_token);
-      const me=await request("/api/me");
-      if(!me.authenticated)throw new Error("Telegram подтвердил запуск, но сессия панели не создана. Закройте Mini App и откройте его заново.");
-      panelPermissions=me.permissions||{};
-      applyPanelPermissions(panelPermissions);
-      $("login-view").hidden=true;
-      $("dashboard").hidden=false;
-      await loadDashboard();
-      startAutoRefresh();
-      return;
-    }
-    if(webApp){
-      $("login-widget").innerHTML='<p class="notice">Telegram не передал данные авторизации. Закройте это окно и откройте Mini App кнопкой «Открыть Mini App ZENTRIX» в чате бота.</p><a class="button button-secondary" href="https://t.me/ViseRussiaHelpForumBot" target="_blank" rel="noopener">Открыть бота в Telegram</a>';
-      return;
-    }
     const cfg=await request("/api/config");
     if(!cfg.bot_username){
       $("login-widget").innerHTML='<p class="notice">Вход пока не настроен. Проверьте PANEL_BOT_USERNAME и домен Telegram Login в BotFather.</p>';
       return;
     }
-    const s=document.createElement("script");
-    s.async=true;
-    s.src="https://telegram.org/js/telegram-widget.js?22";
-    s.dataset.telegramLogin=cfg.bot_username;
-    s.dataset.size="large";
-    s.dataset.radius="8";
-    s.dataset.userpic="false";
-    s.dataset.onauth="onTelegramAuth(user)";
-    $("login-widget").replaceChildren(s);
-  }catch(e){
-    $("login-widget").innerHTML='<p class="notice">Не удалось выполнить вход. Проверьте подключение и повторно откройте панель.</p>';
-    $("message").textContent=e.message;
+    const script=document.createElement("script");
+    script.async=true;
+    script.src="https://telegram.org/js/telegram-widget.js?22";
+    script.dataset.telegramLogin=cfg.bot_username;
+    script.dataset.size="large";
+    script.dataset.radius="8";
+    script.dataset.userpic="false";
+    script.dataset.onauth="onTelegramAuth(user)";
+    $("login-widget").replaceChildren(script);
+  }catch(error){
+    $("login-widget").innerHTML='<p class="notice">Не удалось выполнить вход. Проверьте подключение и повторите попытку.</p>';
+    $("message").textContent=error.message;
   }
 }
 $("logout").addEventListener("click",async()=>{try{stopAutoRefresh();await request("/api/logout",{method:"POST"});try{sessionStorage.removeItem("zentrix_panel_session");}catch{}location.reload();}catch(e){$("dashboard-error").textContent=e.message;}});
