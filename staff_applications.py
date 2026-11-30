@@ -47,22 +47,6 @@ async def ensure_staff_applications_schema() -> None:
         ALTER TABLE staff_applications
             ADD COLUMN IF NOT EXISTS application_text TEXT NOT NULL
             DEFAULT 'Заявка перенесена из предыдущей версии формы.';
-        -- Older installations may still have a required legacy "experience"
-        -- column. The current /apply form stores the full application in
-        -- application_text, so keep legacy rows compatible without requiring
-        -- a second field from users.
-        DO $
-        BEGIN
-            IF EXISTS (
-                SELECT 1 FROM information_schema.columns
-                WHERE table_name = 'staff_applications'
-                  AND column_name = 'experience'
-            ) THEN
-                UPDATE staff_applications SET experience = '' WHERE experience IS NULL;
-                ALTER TABLE staff_applications ALTER COLUMN experience SET DEFAULT '';
-            END IF;
-        END
-        $;
         CREATE INDEX IF NOT EXISTS staff_applications_pending_idx
             ON staff_applications (created_at DESC) WHERE status = 'pending';
         CREATE UNIQUE INDEX IF NOT EXISTS staff_applications_one_open_per_user_idx
@@ -70,6 +54,23 @@ async def ensure_staff_applications_schema() -> None:
         CREATE INDEX IF NOT EXISTS staff_applications_user_idx
             ON staff_applications (user_id, created_at DESC);
     """)
+    # asyncpg does not accept anonymous DO blocks in this prepared multi-command
+    # execution. Detect and migrate the legacy column with separate SQL calls.
+    has_legacy_experience = await database._require_pool().fetchval(
+        """SELECT EXISTS (
+            SELECT 1 FROM information_schema.columns
+            WHERE table_schema = current_schema()
+              AND table_name = 'staff_applications'
+              AND column_name = 'experience'
+        )"""
+    )
+    if has_legacy_experience:
+        await database._require_pool().execute(
+            "UPDATE staff_applications SET experience = '' WHERE experience IS NULL"
+        )
+        await database._require_pool().execute(
+            "ALTER TABLE staff_applications ALTER COLUMN experience SET DEFAULT ''"
+        )
 
 
 async def apply_staff_command(message: Message) -> None:
