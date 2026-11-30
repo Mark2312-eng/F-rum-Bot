@@ -3,7 +3,7 @@ const $=id=>document.getElementById(id);
 let dashboardData=null, moderationData=null, peopleData=null, refreshing=false, refreshTimer=null, peopleLoading=false, panelPermissions={}, contentProducts=[], contentArticles=[], contentOrders=[];
 function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 function date(v){const d=new Date(v);return Number.isNaN(d.getTime())?"—":d.toLocaleString("ru-RU");}
-async function request(path,options={}){const headers={...(options.headers||{})};if(options.body)headers["Content-Type"]="application/json";try{const token=sessionStorage.getItem("zentrix_panel_session");if(token)headers.Authorization="Bearer "+token;}catch{}const r=await fetch(API+path,{...options,credentials:"include",headers});if(!r.ok){let detail="";try{detail=(await r.json()).error||"";}catch{}throw new Error(detail||(r.status===401?"Сессия завершена. Откройте Mini App заново через Telegram.":r.status===403?"У этого аккаунта нет доступа.":"Ошибка сервера ("+r.status+")."));}return r.status===204?null:r.json();}
+async function request(path,options={}){const headers={...(options.headers||{})};if(options.body)headers["Content-Type"]="application/json";try{const token=sessionStorage.getItem("zentrix_panel_session");if(token)headers.Authorization="Bearer "+token;}catch{}const r=await fetch(API+path,{...options,credentials:"include",headers});if(!r.ok){let detail="";try{detail=(await r.json()).error||"";}catch{}const error=new Error(detail||(r.status===401?"Сессия завершена. Откройте Mini App заново через Telegram.":r.status===403?"У этого аккаунта нет доступа.":"Ошибка сервера ("+r.status+")."));error.status=r.status;throw error;}return r.status===204?null:r.json();}
 function table(headers,rows){return rows.length?'<div class="table-wrap"><table><thead><tr>'+headers.map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+rows.join('')+'</tbody></table></div>':'<p class="empty">Пока нет данных.</p>';}
 function updateSearch(){const q=$("table-search").value.trim().toLocaleLowerCase("ru");document.querySelectorAll(".table-wrap tbody tr").forEach(row=>{row.hidden=!!q&&!row.textContent.toLocaleLowerCase("ru").includes(q);});}
 function toast(message,type="success"){const node=$("toast");node.textContent=message;node.dataset.type=type;node.hidden=false;clearTimeout(toast.timer);toast.timer=setTimeout(()=>{node.hidden=true;},3200);}
@@ -194,9 +194,15 @@ async function init(){
   try{
     const webApp=window.Telegram?.WebApp;
     if(webApp){webApp.ready();webApp.expand();}
-    // Reuse an existing signed session before consuming Telegram's one-time initData.
-    const existing=await request("/api/me");
-    if(existing.authenticated){
+    // Reuse an existing signed session. An expired session must not block a fresh Telegram WebApp login.
+    let existing=null;
+    try{
+      existing=await request("/api/me");
+    }catch(error){
+      if(error.status!==401)throw error;
+      try{sessionStorage.removeItem("zentrix_panel_session");}catch{}
+    }
+    if(existing?.authenticated){
       panelPermissions=existing.permissions||{};
       applyPanelPermissions(panelPermissions);
       $("login-view").hidden=true;
