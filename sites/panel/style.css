@@ -196,3 +196,13 @@ tbody tr:hover{background:#20253b}
 .dash-nav .nav-group a:hover,.dash-nav .nav-group a.active{background:#302b51;color:#d8d2ff}
 @media(max-width:760px){.dash-nav{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;padding:8px}.nav-group{padding:7px}}
 @media(max-width:380px){.dash-nav{grid-template-columns:1fr}}
+
+
+.content-admin-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;padding:18px;margin:18px 0 24px;border:1px solid var(--line);border-radius:14px;background:rgba(255,255,255,.02)}
+.content-admin-form label{display:grid;gap:7px;color:var(--muted);font-size:12px}
+.content-admin-form input,.content-admin-form textarea{width:100%;min-width:0;padding:11px 12px;border:1px solid var(--line);border-radius:9px;background:var(--panel);color:var(--text);font:inherit}
+.content-admin-form textarea{resize:vertical;line-height:1.5}
+.content-admin-form .wide{grid-column:1/-1}
+.content-admin-form button{justify-self:start}
+#product-admin-list small,#article-admin-list small{display:block;color:var(--muted);margin-top:4px;font-size:10px}
+@media(max-width:620px){.content-admin-form{grid-template-columns:1fr}.content-admin-form .wide{grid-column:auto}}
