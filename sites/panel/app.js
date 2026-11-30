@@ -1,6 +1,6 @@
 const API="https://f-rum-bot.onrender.com";
 const $=id=>document.getElementById(id);
-let dashboardData=null, moderationData=null, peopleData=null, refreshing=false, refreshTimer=null, peopleLoading=false, panelPermissions={}, contentProducts=[];
+let dashboardData=null, moderationData=null, peopleData=null, refreshing=false, refreshTimer=null, peopleLoading=false, panelPermissions={}, contentProducts=[], contentArticles=[];
 function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 function date(v){const d=new Date(v);return Number.isNaN(d.getTime())?"—":d.toLocaleString("ru-RU");}
 async function request(path,options={}){const headers={...(options.headers||{})};if(options.body)headers["Content-Type"]="application/json";const r=await fetch(API+path,{...options,credentials:"include",headers});if(!r.ok){let detail="";try{detail=(await r.json()).error||"";}catch{}throw new Error(detail||(r.status===401?"Сначала войдите через Telegram.":r.status===403?"У этого аккаунта нет доступа.":"Ошибка сервера ("+r.status+")."));}return r.status===204?null:r.json();}
@@ -111,8 +111,9 @@ async function loadContentAdmin(){
   try{
     const [products,articles]=await Promise.all([request("/api/content/admin/products"),request("/api/content/admin/articles")]);
     contentProducts=products.products||[];
+    contentArticles=articles.articles||[];
     renderProductAdmin();
-    renderArticleAdmin(articles.articles||[]);
+    renderArticleAdmin();
   }catch(error){
     $("product-admin-list").innerHTML='<p class="notice">'+esc(error.message)+'</p>';
     $("article-admin-list").innerHTML='<p class="notice">'+esc(error.message)+'</p>';
@@ -121,27 +122,29 @@ async function loadContentAdmin(){
 function renderProductAdmin(){
   $("product-admin-list").innerHTML=table(["Товар","Категория","Цена","Статус","Действие"],contentProducts.map(item=>'<tr><td>'+esc(item.title)+'<small>'+esc(item.slug)+'</small></td><td>'+esc(item.category||"—")+'</td><td>'+esc(item.price_label||"—")+'</td><td>'+ (item.is_active?'Активен':'Скрыт')+'</td><td><button class="button button-secondary product-toggle" type="button" data-product-id="'+esc(item.id)+'">'+(item.is_active?'Скрыть':'Показать')+'</button></td></tr>'));
 }
-function renderArticleAdmin(items){
-  $("article-admin-list").innerHTML=table(["Статья","Категория","Статус","Действие"],items.map(item=>{
-    let actions='';
-    if(item.status==="draft")actions='<button class="button button-secondary article-publish" type="button" data-article-id="'+esc(item.id)+'">Опубликовать</button>';
+function renderArticleAdmin(){
+  $("article-admin-list").innerHTML=table(["Статья","Категория","Статус","Действие"],contentArticles.map(item=>{
+    let actions='<button class="button button-secondary article-edit" type="button" data-article-id="'+esc(item.id)+'">Изменить</button> ';
+    if(item.status!=="published")actions+='<button class="button button-secondary article-publish" type="button" data-article-id="'+esc(item.id)+'">Опубликовать</button>';
     if(item.status==="published")actions='<button class="button button-secondary article-archive" type="button" data-article-id="'+esc(item.id)+'">В архив</button>';
     return '<tr><td>'+esc(item.title)+'<small>'+esc(item.slug)+'</small></td><td>'+esc(item.category||"—")+'</td><td>'+esc(item.status)+'</td><td>'+actions+'</td></tr>';
   }));
 }
 $("product-form").addEventListener("submit",async event=>{
-  event.preventDefault();const form=event.currentTarget;const data=Object.fromEntries(new FormData(form).entries());data.sort_order=Number(data.sort_order||0);
+  event.preventDefault();const form=event.currentTarget;const data=Object.fromEntries(new FormData(form).entries());const id=data.id;delete data.id;data.sort_order=Number(data.sort_order||0);data.is_active=data.is_active==="true";
   const button=form.querySelector('button[type="submit"]');button.disabled=true;
-  try{await request("/api/content/admin/products",{method:"POST",body:JSON.stringify(data)});form.reset();form.elements.sort_order.value="0";toast("Товар добавлен в каталог.");await loadContentAdmin();}
+  try{await request(id?"/api/content/admin/products/"+id:"/api/content/admin/products",{method:id?"PATCH":"POST",body:JSON.stringify(data)});form.reset();form.elements.sort_order.value="0";form.elements.is_active.value="true";button.textContent="Добавить товар";toast(id?"Изменения товара сохранены.":"Товар добавлен в каталог.");await loadContentAdmin();}
   catch(error){toast(error.message,"error");}finally{button.disabled=false;}
 });
 $("article-form").addEventListener("submit",async event=>{
-  event.preventDefault();const form=event.currentTarget;const data=Object.fromEntries(new FormData(form).entries());
+  event.preventDefault();const form=event.currentTarget;const data=Object.fromEntries(new FormData(form).entries());const id=data.id;delete data.id;
   const button=form.querySelector('button[type="submit"]');button.disabled=true;
-  try{await request("/api/content/admin/articles",{method:"POST",body:JSON.stringify(data)});form.reset();toast("Черновик статьи сохранён.");await loadContentAdmin();}
+  try{await request(id?"/api/content/admin/articles/"+id:"/api/content/admin/articles",{method:id?"PATCH":"POST",body:JSON.stringify(data)});form.reset();button.textContent="Сохранить черновик";toast(id?"Изменения статьи сохранены.":"Черновик статьи сохранён.");await loadContentAdmin();}
   catch(error){toast(error.message,"error");}finally{button.disabled=false;}
 });
 $("product-admin-list").addEventListener("click",async event=>{
+  const edit=event.target.closest(".product-edit");
+  if(edit){const item=contentProducts.find(product=>String(product.id)===edit.dataset.productId);if(!item)return;const form=$("product-form");for(const key of ["id","slug","title","category","price_label","image_url","description","sort_order"])form.elements[key].value=item[key]??"";form.elements.is_active.value=String(item.is_active);form.querySelector('button[type="submit"]').textContent="Сохранить товар";form.scrollIntoView({behavior:"smooth",block:"center"});return;}
   const button=event.target.closest(".product-toggle");if(!button)return;
   const item=contentProducts.find(product=>String(product.id)===button.dataset.productId);if(!item)return;
   button.disabled=true;
@@ -149,6 +152,8 @@ $("product-admin-list").addEventListener("click",async event=>{
   catch(error){toast(error.message,"error");button.disabled=false;}
 });
 $("article-admin-list").addEventListener("click",async event=>{
+  const edit=event.target.closest(".article-edit");
+  if(edit){const item=contentArticles.find(article=>String(article.id)===edit.dataset.articleId);if(!item)return;const form=$("article-form");for(const key of ["id","slug","title","category","cover_url","excerpt","body"])form.elements[key].value=item[key]??"";form.querySelector('button[type="submit"]').textContent="Сохранить изменения";form.scrollIntoView({behavior:"smooth",block:"center"});return;}
   const publish=event.target.closest(".article-publish");const archive=event.target.closest(".article-archive");const button=publish||archive;if(!button)return;
   button.disabled=true;const id=button.dataset.articleId;
   try{await request("/api/content/admin/articles/"+id+(publish?"/publish":"/archive"),{method:"POST"});toast(publish?"Статья опубликована.":"Статья перемещена в архив.");await loadContentAdmin();}
