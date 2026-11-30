@@ -14,6 +14,7 @@ from urllib.parse import urljoin, urlsplit
 import aiohttp
 import asyncpg
 from aiogram import Bot, Dispatcher, F
+from aiogram.exceptions import TelegramBadRequest
 from aiogram.filters import Command
 from aiogram.types import BotCommand, CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message
 from aiohttp import web
@@ -2014,7 +2015,8 @@ async def main() -> None:
         polling_lock_connection = await acquire_telegram_polling_lock()
         contest_cleanup_task = asyncio.create_task(expired_contest_cleanup_loop(bot))
         await bot.delete_webhook(drop_pending_updates=True)
-        await bot.set_my_commands([
+        try:
+            await bot.set_my_commands([
             BotCommand(command="start", description="Открыть главное меню"),
             BotCommand(command="stop", description="Отписаться от рассылки"),
             BotCommand(command="withdraw_consent", description="Отозвать согласие и удалить запись"),
@@ -2115,7 +2117,9 @@ async def main() -> None:
             BotCommand(command="unban", description="Снять блокировку"),
             BotCommand(command="kick", description="Исключить участника"),
             BotCommand(command="purge", description="Очистить сообщения"),
-        ])
+            ])
+        except TelegramBadRequest:
+            LOGGER.exception("Telegram rejected the bot command menu; continuing startup")
         await dispatcher.start_polling(bot)
     finally:
         if contest_cleanup_task is not None:
