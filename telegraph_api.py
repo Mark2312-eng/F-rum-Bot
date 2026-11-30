@@ -4,7 +4,6 @@ from __future__ import annotations
 import json
 import re
 from typing import Any
-from urllib.parse import quote
 
 import aiohttp
 
@@ -65,8 +64,6 @@ async def publish_telegraph_page(
     content = build_telegraph_content(body, excerpt=excerpt, cover_url=cover_url)
     method = "editPage" if page_path else "createPage"
     endpoint = f"{TELEGRAPH_API}/{method}"
-    if page_path:
-        endpoint += "/" + quote(page_path, safe="")
     payload = {
         "access_token": access_token.strip(),
         "title": title,
@@ -74,6 +71,9 @@ async def publish_telegraph_page(
         "content": json.dumps(content, ensure_ascii=False, separators=(",", ":")),
         "return_content": "false",
     }
+    if page_path:
+        # Telegraph expects the page path as a POST parameter, not in the URL.
+        payload["path"] = page_path
     try:
         timeout = aiohttp.ClientTimeout(total=20, connect=5)
         async with aiohttp.ClientSession(timeout=timeout) as session:
