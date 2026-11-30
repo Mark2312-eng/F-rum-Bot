@@ -16,7 +16,7 @@ import asyncpg
 from aiogram import Bot, Dispatcher, F
 from aiogram.exceptions import TelegramBadRequest
 from aiogram.filters import Command
-from aiogram.types import BotCommand, CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message
+from aiogram.types import BotCommand, CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message, WebAppInfo
 from aiohttp import web
 from dotenv import load_dotenv
 
@@ -255,13 +255,16 @@ def build_profile_message(
     return "\n".join(lines)
 
 
-def build_main_keyboard(forum_url: str, is_owner: bool = False) -> InlineKeyboardMarkup:
+def build_main_keyboard(forum_url: str, is_owner: bool = False, panel_access: bool = False) -> InlineKeyboardMarkup:
     """Create a compact moderation-first navigation keyboard."""
     rows = [
         [InlineKeyboardButton(text="👤 Профиль форума", callback_data="menu:profile")],
         [InlineKeyboardButton(text="🛡 Проверить наказание", callback_data="menu:punish")],
         [InlineKeyboardButton(text="📊 Статистика форума", callback_data="menu:stats")],
     ]
+    panel_url = os.getenv("PANEL_ORIGIN", "").strip().rstrip("/")
+    if panel_access and panel_url.startswith("https://"):
+        rows.append([InlineKeyboardButton(text="🖥 Открыть Mini App ZENTRIX", web_app=WebAppInfo(url=panel_url))])
     if is_owner:
         rows.append([InlineKeyboardButton(text="⚙️ Панель владельца", callback_data="owner_panel")])
     rows.append([InlineKeyboardButton(text="🌐 Открыть форум", url=forum_url)])
@@ -294,6 +297,18 @@ def build_owner_keyboard() -> InlineKeyboardMarkup:
         [InlineKeyboardButton(text="🎉 Конкурсы и промокоды", callback_data="owner:community:home")],
         [InlineKeyboardButton(text="⬅️ Главное меню", callback_data="menu:home")],
     ])
+
+
+async def user_has_panel_access(user_id: int) -> bool:
+    """Check whether a Telegram user may see the private Mini App launcher."""
+    owner_raw = os.getenv("OWNER_TELEGRAM_ID", "").strip()
+    owner_id = int(owner_raw) if owner_raw.isdigit() else 0
+    if owner_id and user_id == owner_id:
+        return True
+    for permission in ("staff_view", "moderation", "reports", "support", "testing_review", "testing_manage"):
+        if await has_permission(user_id, owner_id, permission):
+            return True
+    return False
 
 
 async def health_check(_request: web.Request) -> web.Response:
@@ -1266,6 +1281,8 @@ async def cmd_start(message: Message) -> None:
         await message.answer("⚠️ Сервис временно недоступен: неверно настроен адрес форума.")
         return
 
+    panel_access = await user_has_panel_access(message.from_user.id)
+    is_owner = message.from_user.id == int(os.getenv("OWNER_TELEGRAM_ID", "0") or "0")
     await message.answer(
         "✦ <b>ZENTRIX</b> · управление Telegram-сообществами\n"
         "<i>Управляй. Защищай. Развивай.</i>\n\n"
@@ -1278,7 +1295,7 @@ async def cmd_start(message: Message) -> None:
         "Добавьте бота в группу и выдайте необходимые права. Затем владелец подключает её командой /connect.\n\n"
         "📚 Команда /help покажет доступные инструменты. Если команда недоступна, бот сообщит об ограничении доступа.",
         parse_mode="HTML",
-        reply_markup=build_main_keyboard(forum_url, is_owner=bool(message.from_user and message.from_user.id == int(os.getenv("OWNER_TELEGRAM_ID", "0") or "0"))),
+        reply_markup=build_main_keyboard(forum_url, is_owner=is_owner, panel_access=panel_access),
     )
 
 
@@ -1396,9 +1413,10 @@ async def cmd_menu_callback(callback: CallbackQuery) -> None:
     is_owner = owner_id > 0 and callback.from_user.id == owner_id
 
     if data == "menu:home":
+        panel_access = await user_has_panel_access(callback.from_user.id)
         await message.answer(
             "Главное меню модерации:",
-            reply_markup=build_main_keyboard(get_forum_url(), is_owner=is_owner),
+            reply_markup=build_main_keyboard(get_forum_url(), is_owner=is_owner, panel_access=panel_access),
         )
         return
     if data.startswith("menu:"):
