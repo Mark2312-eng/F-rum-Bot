@@ -428,7 +428,7 @@ async def public_order_create(request: web.Request) -> web.Response:
         raise web.HTTPNotFound(text="Предложение больше недоступно.")
     recent = await pool.fetchval(
         """SELECT COUNT(*) FROM zentrix_orders
-           WHERE telegram_username=$1 AND status IN ('new','processing')
+           WHERE telegram_username=$1
              AND created_at > NOW() - INTERVAL '15 minutes'""",
         telegram_username,
     )
