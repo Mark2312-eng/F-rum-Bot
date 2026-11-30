@@ -210,3 +210,97 @@ tbody tr:hover{background:#20253b}
 #orders-admin-list select{min-width:130px;max-width:100%;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--text)}
 #orders-admin-list a{color:var(--accent);text-decoration:none}
 #orders-admin-list a:hover{text-decoration:underline}
+
+
+/* ZENTRIX unified visual system — desktop dashboard and Telegram Mini App */
+:root{
+  color-scheme:dark;
+  --bg:#090a12;--panel:#10121d;--panel2:#171a29;--line:#2b2d43;
+  --text:#f4f3fb;--muted:#a4a5ba;--green:#a99aff;--green2:#c8bdff;
+  --danger:#ff9d9d;--accent-blue:#75aaff;--surface-glow:rgba(153,126,255,.13);
+}
+html{background:#090a12}
+body{
+  background:
+    radial-gradient(ellipse at 12% -8%,rgba(126,91,255,.23),transparent 38%),
+    radial-gradient(ellipse at 94% 12%,rgba(53,125,226,.16),transparent 34%),
+    linear-gradient(145deg,#090a12,#0b0d17 55%,#0a101b);
+  color:var(--text);-webkit-font-smoothing:antialiased
+}
+.shell{width:min(100% - 56px,1280px);padding-top:24px}
+.topbar{border-color:rgba(169,154,255,.18)}
+.brand{letter-spacing:-.8px}
+.brand-mark{
+  border:1px solid rgba(202,190,255,.55);
+  background:linear-gradient(145deg,#f2efff,#a99aff 58%,#687eb7);
+  box-shadow:0 0 28px rgba(145,119,255,.2),inset 0 1px #fff9
+}
+.private{color:#a5a5bc}
+.status-dot{background:#a99aff;box-shadow:0 0 14px #a99aff99}
+.login{max-width:1040px;gap:clamp(34px,6vw,84px);padding:clamp(42px,7vw,86px) 0}
+.eyebrow{color:#b5a8ff}
+h1 span{color:#b5a8ff}
+.check{border-color:#62549a;color:#c0b5ff;background:#a99aff12}
+.auth-card{
+  border-color:#383451;border-radius:22px;
+  background:linear-gradient(145deg,rgba(31,29,52,.96),rgba(15,18,30,.98));
+  box-shadow:0 30px 100px #0008,0 0 55px rgba(126,91,255,.09)
+}
+.auth-icon{background:linear-gradient(145deg,#a99aff25,#75aaff16);border-color:#7767bd66;color:#c8bdff}
+.widget-slot{border-color:#34324d;background:#0c0e18}
+.notice{color:#d7d5e8}
+.spinner{border-color:#514a75;border-top-color:#b5a8ff}
+.auth-note{border-color:#303047;color:#9697ae}
+.back{color:#b5a8ff}
+.button{border-radius:10px;min-height:38px}
+.button-secondary{background:linear-gradient(135deg,#292440,#20263b);border-color:#5b5488;color:#c9c0ff}
+.button-secondary:hover{background:linear-gradient(135deg,#352d57,#273653);border-color:#8b7bd0}
+.button-quiet{color:#b3b3c8}
+.dash-nav{background:rgba(15,17,29,.86);border-color:#303047;border-radius:15px;backdrop-filter:blur(14px)}
+.nav-group{background:linear-gradient(145deg,#171a2a,#111522);border-color:#303047;border-radius:12px}
+.nav-group>span{color:#b5b1ca}
+.dash-nav .nav-group a{color:#a7a7bd;border-radius:8px}
+.dash-nav .nav-group a:hover,.dash-nav .nav-group a.active{background:linear-gradient(100deg,#352e59,#202d49);color:#eeeaff}
+.block,.stats>article,.toolbar,.section-label,.support-queue,.support-conversation{
+  border-color:#2b2e43
+}
+.stats>article,.block{
+  background:linear-gradient(145deg,rgba(20,23,38,.96),rgba(13,16,27,.96));
+  box-shadow:0 14px 40px rgba(0,0,0,.16)
+}
+.stats>article{border-radius:14px}
+.stats>article b{color:#c5baff}
+.block{border-radius:17px}
+input,select,textarea{
+  color-scheme:dark;border-color:#34364e!important;background:#0d101b!important;color:#f1effb!important
+}
+input:focus,select:focus,textarea:focus{outline:2px solid #8f7be866;border-color:#9f8eff!important}
+.table-wrap{border:1px solid #2e3046;border-radius:12px;overflow:auto}
+table th{background:#171a2b;color:#bcb7d3}
+table td{border-color:#292c40}
+.toast{border-color:#5b5488;background:#17152a;color:#eeeaff}
+footer{border-color:#292c40;color:#777991}
+@media(max-width:760px){
+  .shell{width:min(100% - 28px,680px);padding-top:14px}
+  .topbar{padding-bottom:17px}
+  .private{font-size:8px;letter-spacing:1px}
+  .login{grid-template-columns:1fr;gap:26px;padding:34px 0 70px}
+  .login-copy{max-width:none}
+  .login h1{font-size:clamp(38px,11vw,54px);letter-spacing:-2.5px;margin:15px 0}
+  .lead{font-size:13px;line-height:1.7}
+  .trust-list{gap:10px;margin-top:20px;font-size:12px}
+  .auth-card{padding:22px;border-radius:17px}
+  .back{bottom:22px}
+  .dash-head{align-items:flex-start;flex-direction:column}
+  .dash-actions{width:100%}
+  .dash-actions .button{flex:1}
+  .dash-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));overflow:visible}
+  .nav-group{min-width:0}
+  .dashboard{padding-top:18px}
+  .content-admin-form{padding:14px}
+}
+@media(max-width:390px){
+  .dash-nav{grid-template-columns:1fr}
+  .private{font-size:7px}
+  .auth-card{padding:18px}
+}

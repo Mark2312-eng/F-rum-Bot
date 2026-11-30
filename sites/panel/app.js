@@ -3,7 +3,7 @@ const $=id=>document.getElementById(id);
 let dashboardData=null, moderationData=null, peopleData=null, refreshing=false, refreshTimer=null, peopleLoading=false, panelPermissions={}, contentProducts=[], contentArticles=[], contentOrders=[];
 function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 function date(v){const d=new Date(v);return Number.isNaN(d.getTime())?"—":d.toLocaleString("ru-RU");}
-async function request(path,options={}){const headers={...(options.headers||{})};if(options.body)headers["Content-Type"]="application/json";const r=await fetch(API+path,{...options,credentials:"include",headers});if(!r.ok){let detail="";try{detail=(await r.json()).error||"";}catch{}throw new Error(detail||(r.status===401?"Сначала войдите через Telegram.":r.status===403?"У этого аккаунта нет доступа.":"Ошибка сервера ("+r.status+")."));}return r.status===204?null:r.json();}
+async function request(path,options={}){const headers={...(options.headers||{})};if(options.body)headers["Content-Type"]="application/json";try{const token=sessionStorage.getItem("zentrix_panel_session");if(token)headers.Authorization="Bearer "+token;}catch{}const r=await fetch(API+path,{...options,credentials:"include",headers});if(!r.ok){let detail="";try{detail=(await r.json()).error||"";}catch{}throw new Error(detail||(r.status===401?"Сессия завершена. Откройте Mini App заново через Telegram.":r.status===403?"У этого аккаунта нет доступа.":"Ошибка сервера ("+r.status+")."));}return r.status===204?null:r.json();}
 function table(headers,rows){return rows.length?'<div class="table-wrap"><table><thead><tr>'+headers.map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+rows.join('')+'</tbody></table></div>':'<p class="empty">Пока нет данных.</p>';}
 function updateSearch(){const q=$("table-search").value.trim().toLocaleLowerCase("ru");document.querySelectorAll(".table-wrap tbody tr").forEach(row=>{row.hidden=!!q&&!row.textContent.toLocaleLowerCase("ru").includes(q);});}
 function toast(message,type="success"){const node=$("toast");node.textContent=message;node.dataset.type=type;node.hidden=false;clearTimeout(toast.timer);toast.timer=setTimeout(()=>{node.hidden=true;},3200);}
@@ -80,7 +80,7 @@ async function loadDashboard(){if(refreshing||$("dashboard").hidden)return;refre
 function startAutoRefresh(){stopAutoRefresh();refreshTimer=setInterval(()=>{if(!document.hidden)loadDashboard();},60000);}
 function stopAutoRefresh(){if(refreshTimer){clearInterval(refreshTimer);refreshTimer=null;}}
 function exportCsv(){const tables=[...document.querySelectorAll(".table-wrap table")];if(!tables.length){toast("Нет данных для экспорта.","error");return;}const lines=[];for(const t of tables){const title=t.closest(".block")?.querySelector("h2")?.textContent||"Раздел";lines.push([title]);for(const row of t.querySelectorAll("tr")){if(row.hidden)continue;const cells=[...row.querySelectorAll("th,td")].map(cell=>{let value=cell.innerText.replace(/\s+/g," ").trim();if(/^[=+@-]/.test(value))value="'"+value;return '"'+value.replace(/"/g,'""')+'"';});lines.push(cells);}lines.push([]);}const csv="\uFEFF"+lines.map(row=>row.join(";")).join("\r\n");const blob=new Blob([csv],{type:"text/csv;charset=utf-8"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="vise-russia-panel-"+new Date().toISOString().slice(0,10)+".csv";document.body.append(a);a.click();a.remove();URL.revokeObjectURL(url);toast("Экспорт CSV подготовлен.");}
-window.onTelegramAuth=async user=>{try{$("message").textContent="Проверяем Telegram-аккаунт…";await request("/api/auth/telegram",{method:"POST",body:JSON.stringify(user)});$("dashboard").hidden=false;await loadDashboard();startAutoRefresh();}catch(e){$("message").textContent=e.message;}};
+window.onTelegramAuth=async user=>{try{$("message").textContent="Проверяем Telegram-аккаунт…";const auth=await request("/api/auth/telegram",{method:"POST",body:JSON.stringify(user)});if(auth.session_token)sessionStorage.setItem("zentrix_panel_session",auth.session_token);const me=await request("/api/me");if(!me.authenticated)throw new Error("Telegram подтвердил аккаунт, но сессию панели создать не удалось.");panelPermissions=me.permissions||{};applyPanelPermissions(panelPermissions);$("login-view").hidden=true;$("dashboard").hidden=false;await loadDashboard();startAutoRefresh();}catch(e){$("message").textContent=e.message;}};
 function applyPanelPermissions(permissions){
   const allowed = value => String(value || "").split("|").some(key => permissions[key] === true);
   document.querySelectorAll("[data-panel-section]").forEach(link => {
@@ -180,8 +180,60 @@ $("orders-admin-list").addEventListener("change",async event=>{
 });
 $("orders-refresh").addEventListener("click",loadContentAdmin);
 
-async function init(){try{const webApp=window.Telegram?.WebApp;if(webApp){webApp.ready();webApp.expand();}const initData=webApp?.initData;if(initData){$("login-widget").innerHTML='<p class="notice"><span class="spinner"></span> Подтверждаем запуск Mini App через Telegram…</p>';await request("/api/auth/telegram-webapp",{method:"POST",body:JSON.stringify({init_data:initData})});const me=await request("/api/me");if(!me.authenticated)throw new Error("Не удалось создать защищённую сессию Mini App.");panelPermissions=me.permissions||{};applyPanelPermissions(panelPermissions);$("login-view").hidden=true;$("dashboard").hidden=false;await loadDashboard();startAutoRefresh();return;}const me=await request("/api/me");if(me.authenticated){panelPermissions=me.permissions||{};applyPanelPermissions(panelPermissions);$("login-view").hidden=true;$("dashboard").hidden=false;await loadDashboard();startAutoRefresh();return;}const cfg=await request("/api/config");if(!cfg.bot_username){$("login-widget").innerHTML='<p class="notice">Вход пока не настроен. Проверьте PANEL_BOT_USERNAME и домен Telegram Login в BotFather.</p>';return;}const s=document.createElement("script");s.async=true;s.src="https://telegram.org/js/telegram-widget.js?22";s.dataset.telegramLogin=cfg.bot_username;s.dataset.size="large";s.dataset.radius="8";s.dataset.userpic="false";s.dataset.onauth="onTelegramAuth(user)";$("login-widget").replaceChildren(s);}catch(e){$("login-widget").innerHTML='<p class="notice">Не удалось загрузить авторизацию. Обновите страницу через минуту.</p>';$("message").textContent=e.message;}}
-$("logout").addEventListener("click",async()=>{try{stopAutoRefresh();await request("/api/logout",{method:"POST"});location.reload();}catch(e){$("dashboard-error").textContent=e.message;}});
+async function init(){
+  try{
+    const webApp=window.Telegram?.WebApp;
+    if(webApp){webApp.ready();webApp.expand();}
+    // Reuse an existing signed session before consuming Telegram's one-time initData.
+    const existing=await request("/api/me");
+    if(existing.authenticated){
+      panelPermissions=existing.permissions||{};
+      applyPanelPermissions(panelPermissions);
+      $("login-view").hidden=true;
+      $("dashboard").hidden=false;
+      await loadDashboard();
+      startAutoRefresh();
+      return;
+    }
+    const initData=webApp?.initData;
+    if(initData){
+      $("login-widget").innerHTML='<p class="notice"><span class="spinner"></span> Подтверждаем вход через Telegram…</p>';
+      const auth=await request("/api/auth/telegram-webapp",{method:"POST",body:JSON.stringify({init_data:initData})});
+      if(auth.session_token)sessionStorage.setItem("zentrix_panel_session",auth.session_token);
+      const me=await request("/api/me");
+      if(!me.authenticated)throw new Error("Telegram подтвердил запуск, но сессия панели не создана. Закройте Mini App и откройте его заново.");
+      panelPermissions=me.permissions||{};
+      applyPanelPermissions(panelPermissions);
+      $("login-view").hidden=true;
+      $("dashboard").hidden=false;
+      await loadDashboard();
+      startAutoRefresh();
+      return;
+    }
+    if(webApp){
+      $("login-widget").innerHTML='<p class="notice">Telegram не передал данные авторизации. Закройте это окно и откройте Mini App кнопкой «Открыть Mini App ZENTRIX» в чате бота.</p><a class="button button-secondary" href="https://t.me/ViseRussiaHelpForumBot" target="_blank" rel="noopener">Открыть бота в Telegram</a>';
+      return;
+    }
+    const cfg=await request("/api/config");
+    if(!cfg.bot_username){
+      $("login-widget").innerHTML='<p class="notice">Вход пока не настроен. Проверьте PANEL_BOT_USERNAME и домен Telegram Login в BotFather.</p>';
+      return;
+    }
+    const s=document.createElement("script");
+    s.async=true;
+    s.src="https://telegram.org/js/telegram-widget.js?22";
+    s.dataset.telegramLogin=cfg.bot_username;
+    s.dataset.size="large";
+    s.dataset.radius="8";
+    s.dataset.userpic="false";
+    s.dataset.onauth="onTelegramAuth(user)";
+    $("login-widget").replaceChildren(s);
+  }catch(e){
+    $("login-widget").innerHTML='<p class="notice">Не удалось выполнить вход. Проверьте подключение и повторно откройте панель.</p>';
+    $("message").textContent=e.message;
+  }
+}
+$("logout").addEventListener("click",async()=>{try{stopAutoRefresh();await request("/api/logout",{method:"POST"});try{sessionStorage.removeItem("zentrix_panel_session");}catch{}location.reload();}catch(e){$("dashboard-error").textContent=e.message;}});
 $("refresh").addEventListener("click",loadDashboard);$("export-csv").addEventListener("click",exportCsv);$("table-search").addEventListener("input",updateSearch);
 $("reports-table").addEventListener("click",async event=>{const button=event.target.closest(".close-report");if(!button)return;const id=button.dataset.reportId;if(!id)return;button.disabled=true;button.textContent="Закрываем…";try{await request("/api/reports/"+encodeURIComponent(id)+"/close",{method:"POST"});toast("Жалоба #"+id+" закрыта.");await loadDashboard();}catch(e){$("dashboard-error").textContent=e.message;button.disabled=false;button.textContent="Закрыть";}});
 $("people-chat").addEventListener("change",loadPeople);

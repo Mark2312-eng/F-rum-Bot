@@ -224,3 +224,84 @@ a:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-of
 .mobile-nav nav a{display:flex;align-items:center;gap:8px;padding:11px 12px;border-radius:9px}
 .mobile-nav nav a:hover{background:#171d2d;color:#c5bdff}
 @media(max-width:980px){.desktop-nav{display:none}.mobile-nav{display:block}}
+
+
+/* ZENTRIX brand refresh — shared graphite / violet / electric-blue language */
+:root{
+  --bg:#090a12;--panel:#111321;--panel2:#191b2c;--line:#2d3046;
+  --text:#f4f3fb;--muted:#a5a6bb;--dim:#777991;
+  --accent:#a99aff;--accent2:#c9c0ff;
+}
+html{background:var(--bg)}
+body{
+  background:
+    radial-gradient(ellipse at 10% 0%,rgba(126,91,255,.16),transparent 36%),
+    radial-gradient(ellipse at 92% 22%,rgba(53,125,226,.12),transparent 33%),
+    var(--bg);
+  color:var(--text);-webkit-font-smoothing:antialiased
+}
+.site-header{
+  background:rgba(9,10,18,.88);border-color:rgba(169,154,255,.17);
+  box-shadow:0 12px 40px rgba(0,0,0,.14)
+}
+.brand-mark{
+  border-color:#7767bd;background:linear-gradient(145deg,#eeeaff,#a99aff 60%,#627cae);
+  color:#111321;box-shadow:0 0 24px rgba(145,119,255,.18)
+}
+.brand small{color:#8c8da8}
+.desktop-nav a,.header-cta{color:#b1b0c6}
+.desktop-nav a:hover,.footer-brand:hover,.site-header a:hover{color:#d0c8ff}
+.header-cta{border-color:#62578f;background:#17162a;border-radius:8px}
+.header-cta span{color:#b7aaff}
+.status,.eyebrow{color:#b5a8ff}
+.status-dot{background:#b5a8ff;box-shadow:0 0 14px #b5a8ff}
+.hero{max-width:1320px}
+.hero h1 span,.section-heading h2 span,.closing-cta h2 span{color:#b5a8ff}
+.hero-lead{color:#b0b0c5}
+.button{border-radius:9px}
+.button-primary{background:linear-gradient(120deg,#b5a8ff,#8d9fff);color:#10111c;box-shadow:0 10px 30px rgba(145,119,255,.18)}
+.button-primary:hover{background:linear-gradient(120deg,#d0c8ff,#a9c1ff)}
+.button-ghost{border-color:#45415f;background:rgba(20,20,35,.55)}
+.button-ghost:hover{border-color:#a99aff}
+.hero-art{border-color:rgba(169,154,255,.25);box-shadow:0 24px 80px rgba(0,0,0,.38),0 0 55px rgba(126,91,255,.12)}
+.visual-orbit{border-color:rgba(169,154,255,.17)}
+.visual-core{border-color:#5d548b;background:linear-gradient(145deg,#24213e,#111727);box-shadow:0 20px 80px rgba(0,0,0,.4),0 0 55px rgba(126,91,255,.13)}
+.core-symbol{color:#b5a8ff}
+.float-card{border-color:#3b3958;background:rgba(17,18,32,.94);box-shadow:0 12px 35px rgba(0,0,0,.3)}
+.mini-icon{background:#292545;color:#c2b8ff}
+.section-heading h2,.feature-card h3,.workflow-step h3{color:#f3f0ff}
+.feature-card,.workflow-step,.command-card,.team-card,.article-card,.product-card,.support-card,.closing-cta{
+  border-color:#2f3148;background:linear-gradient(145deg,rgba(22,24,40,.96),rgba(14,16,28,.96));
+  box-shadow:0 16px 45px rgba(0,0,0,.16)
+}
+.feature-card:hover,.article-card:hover,.product-card:hover,.team-card:hover{
+  border-color:#62578f;transform:translateY(-3px)
+}
+section{scroll-margin-top:100px}
+a{transition:color .2s,border-color .2s,background .2s}
+input,textarea,select{
+  background:#101321!important;border:1px solid #36384f!important;color:#f4f3fb!important;border-radius:9px!important
+}
+input:focus,textarea:focus,select:focus{outline:2px solid #a99aff55;border-color:#a99aff!important}
+.site-footer{border-color:#2b2d42}
+@media(max-width:800px){
+  .site-header{height:70px;padding:0 18px}
+  .brand{font-size:18px}
+  .desktop-nav{display:none}
+  .mobile-nav{display:block}
+  .hero{min-height:auto;padding:62px 22px 60px;grid-template-columns:1fr;gap:30px}
+  .hero h1{font-size:clamp(42px,11vw,66px);letter-spacing:-2.8px}
+  .hero-visual{height:340px;max-width:560px;width:100%;margin:auto}
+  .hero-art{max-height:340px}
+  .float-card{min-width:150px;padding:10px}
+  .float-right{right:0}
+}
+@media(max-width:480px){
+  .hero{padding:44px 18px 52px}
+  .hero-visual{height:280px}
+  .hero-art{max-height:280px}
+  .float-card{min-width:132px;font-size:10px}
+  .float-card small{font-size:8px}
+  .visual-core{width:150px;height:150px}
+  .core-symbol{font-size:50px}
+}

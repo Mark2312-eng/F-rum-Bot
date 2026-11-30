@@ -301,7 +301,7 @@ def build_owner_keyboard() -> InlineKeyboardMarkup:
 
 async def user_has_panel_access(user_id: int) -> bool:
     """Check whether a Telegram user may see the private Mini App launcher."""
-    owner_raw = os.getenv("OWNER_TELEGRAM_ID", "").strip()
+    owner_raw = (os.getenv("OWNER_TELEGRAM_ID") or os.getenv("ADMIN_TELEGRAM_ID") or "").strip()
     owner_id = int(owner_raw) if owner_raw.isdigit() else 0
     if owner_id and user_id == owner_id:
         return True
@@ -388,7 +388,11 @@ def _make_panel_session(user_id: int) -> str:
 
 
 def _panel_user(request: web.Request) -> int | None:
+    """Resolve a signed panel session from a same-site cookie or Mini App bearer header."""
     token = request.cookies.get("panel_session", "")
+    authorization = request.headers.get("Authorization", "")
+    if authorization.startswith("Bearer "):
+        token = authorization[7:].strip() or token
     try:
         user_text, expires_text, signature = token.split(".", 2)
         payload = f"{user_text}.{expires_text}"
@@ -404,7 +408,7 @@ def _panel_user(request: web.Request) -> int | None:
 async def panel_options(request: web.Request) -> web.Response:
     response = web.Response(status=204)
     response.headers["Access-Control-Allow-Methods"] = "GET,POST,PATCH,OPTIONS"
-    response.headers["Access-Control-Allow-Headers"] = "Content-Type"
+    response.headers["Access-Control-Allow-Headers"] = "Content-Type, Authorization"
     response.headers["Access-Control-Max-Age"] = "600"
     return _panel_cors(request, response)
 
@@ -448,8 +452,9 @@ async def panel_login(request: web.Request) -> web.Response:
         data, expires_at=auth_date + 600, now=int(time.time())
     ):
         raise web.HTTPUnauthorized(text="Эти данные входа уже использованы. Откройте вход через Telegram заново.")
-    owner_id = int(os.getenv("OWNER_TELEGRAM_ID", "0") or "0")
-    is_owner = admin_id.isdigit() and user_id == int(admin_id)
+    owner_raw = (os.getenv("OWNER_TELEGRAM_ID") or os.getenv("ADMIN_TELEGRAM_ID") or "").strip()
+    owner_id = int(owner_raw) if owner_raw.isdigit() else 0
+    is_owner = bool(owner_id and user_id == owner_id)
     panel_permissions = ("staff_view", "moderation", "reports", "support", "testing_review", "testing_manage")
     has_panel_access = False
     for permission in panel_permissions:
@@ -458,9 +463,10 @@ async def panel_login(request: web.Request) -> web.Response:
             break
     if not (is_owner or has_panel_access):
         raise web.HTTPForbidden(text="У этого аккаунта нет доступа к панели.")
-    response = web.json_response({"ok": True})
+    session_token = _make_panel_session(user_id)
+    response = web.json_response({"ok": True, "session_token": session_token})
     response.set_cookie(
-        "panel_session", _make_panel_session(user_id),
+        "panel_session", session_token,
         max_age=3600, httponly=True, secure=True, samesite="None", path="/",
     )
     return _panel_cors(request, response)
@@ -524,9 +530,9 @@ async def panel_miniapp_login(request: web.Request) -> web.Response:
             text="Слишком много попыток входа для этого аккаунта. Попробуйте позже.",
             headers={"Retry-After": str(PANEL_LOGIN_WINDOW_SECONDS)},
         )
-    owner_id = int(os.getenv("OWNER_TELEGRAM_ID", "0") or "0")
-    admin_id = os.getenv("ADMIN_TELEGRAM_ID", "").strip()
-    is_owner = admin_id.isdigit() and user_id == int(admin_id)
+    owner_raw = (os.getenv("OWNER_TELEGRAM_ID") or os.getenv("ADMIN_TELEGRAM_ID") or "").strip()
+    owner_id = int(owner_raw) if owner_raw.isdigit() else 0
+    is_owner = bool(owner_id and user_id == owner_id)
     panel_permissions = ("staff_view", "moderation", "reports", "support", "testing_review", "testing_manage")
     has_panel_access = False
     for permission in panel_permissions:
@@ -555,7 +561,7 @@ async def panel_me(request: web.Request) -> web.Response:
         "settings": False,
     }
     if user_id is not None:
-        owner_raw = os.getenv("OWNER_TELEGRAM_ID", "").strip()
+        owner_raw = (os.getenv("OWNER_TELEGRAM_ID") or os.getenv("ADMIN_TELEGRAM_ID") or "").strip()
         owner_id = int(owner_raw) if owner_raw.isdigit() else 0
         permissions["owner"] = bool(owner_id and user_id == owner_id)
         if permissions["owner"]:
