@@ -83,7 +83,7 @@
       </section>
       <section id="store-admin" class="block">
         <div class="block-head"><div><span class="section-index">05.1</span><h2>Управление магазином</h2><p>Создание предложений и управление видимостью каталога</p></div></div>
-        <form id="product-form" class="content-admin-form">
+        <form id="product-form" class="content-admin-form"><input type="hidden" name="id"><input type="hidden" name="is_active" value="true">
           <label>Название<input name="title" maxlength="120" required></label>
           <label>URL-адрес (slug)<input name="slug" maxlength="80" pattern="[a-z0-9-]{2,80}" required placeholder="example-product"></label>
           <label>Категория<input name="category" maxlength="80"></label>
@@ -97,7 +97,7 @@
       </section>
       <section id="articles-admin" class="block">
         <div class="block-head"><div><span class="section-index">05.2</span><h2>Управление статьями</h2><p>Черновики, публикации и архив материалов</p></div></div>
-        <form id="article-form" class="content-admin-form">
+        <form id="article-form" class="content-admin-form"><input type="hidden" name="id">
           <label>Заголовок<input name="title" maxlength="120" required></label>
           <label>URL-адрес (slug)<input name="slug" maxlength="80" pattern="[a-z0-9-]{2,80}" required placeholder="novost-proekta"></label>
           <label>Категория<input name="category" maxlength="80"></label>
