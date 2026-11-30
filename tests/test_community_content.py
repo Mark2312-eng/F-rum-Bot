@@ -6,7 +6,7 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from community_content import _panel_user, _safe_url, _slug, _text
+from community_content import _panel_user, _safe_url, _slug, _telegram_handle, _text
 
 
 class ContentValidationTests(unittest.TestCase):
@@ -32,6 +32,16 @@ class ContentValidationTests(unittest.TestCase):
             with self.subTest(value=value):
                 with self.assertRaises(ValueError):
                     _safe_url(value)
+
+    def test_telegram_handle_normalizes_and_accepts_valid_names(self):
+        self.assertEqual(_telegram_handle("@Example_123"), "@example_123")
+        self.assertEqual(_telegram_handle("user123"), "@user123")
+
+    def test_telegram_handle_rejects_invalid_names(self):
+        for value in ("abc", "name with spaces", "bad-name", "user.name", "@"):
+            with self.subTest(value=value):
+                with self.assertRaises(ValueError):
+                    _telegram_handle(value)
 
     def test_panel_cookie_signature_and_expiry(self):
         secret = "unit-test-panel-secret-long-enough-to-sign"

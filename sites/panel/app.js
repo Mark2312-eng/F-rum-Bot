@@ -1,6 +1,6 @@
 const API="https://f-rum-bot.onrender.com";
 const $=id=>document.getElementById(id);
-let dashboardData=null, moderationData=null, peopleData=null, refreshing=false, refreshTimer=null, peopleLoading=false, panelPermissions={}, contentProducts=[], contentArticles=[];
+let dashboardData=null, moderationData=null, peopleData=null, refreshing=false, refreshTimer=null, peopleLoading=false, panelPermissions={}, contentProducts=[], contentArticles=[], contentOrders=[];
 function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 function date(v){const d=new Date(v);return Number.isNaN(d.getTime())?"—":d.toLocaleString("ru-RU");}
 async function request(path,options={}){const headers={...(options.headers||{})};if(options.body)headers["Content-Type"]="application/json";const r=await fetch(API+path,{...options,credentials:"include",headers});if(!r.ok){let detail="";try{detail=(await r.json()).error||"";}catch{}throw new Error(detail||(r.status===401?"Сначала войдите через Telegram.":r.status===403?"У этого аккаунта нет доступа.":"Ошибка сервера ("+r.status+")."));}return r.status===204?null:r.json();}
@@ -109,18 +109,29 @@ function applyPanelPermissions(permissions){
 
 async function loadContentAdmin(){
   try{
-    const [products,articles]=await Promise.all([request("/api/content/admin/products"),request("/api/content/admin/articles")]);
+    const [products,articles,orders]=await Promise.all([request("/api/content/admin/products"),request("/api/content/admin/articles"),request("/api/content/admin/orders")]);
     contentProducts=products.products||[];
     contentArticles=articles.articles||[];
+    contentOrders=orders.orders||[];
     renderProductAdmin();
     renderArticleAdmin();
+    renderOrdersAdmin();
   }catch(error){
     $("product-admin-list").innerHTML='<p class="notice">'+esc(error.message)+'</p>';
     $("article-admin-list").innerHTML='<p class="notice">'+esc(error.message)+'</p>';
+    $("orders-admin-list").innerHTML='<p class="notice">'+esc(error.message)+'</p>';
   }
 }
 function renderProductAdmin(){
   $("product-admin-list").innerHTML=table(["Товар","Категория","Цена","Статус","Действие"],contentProducts.map(item=>'<tr><td>'+esc(item.title)+'<small>'+esc(item.slug)+'</small></td><td>'+esc(item.category||"—")+'</td><td>'+esc(item.price_label||"—")+'</td><td>'+ (item.is_active?'Активен':'Скрыт')+'</td><td><button class="button button-secondary product-edit" type="button" data-product-id="'+esc(item.id)+'">Изменить</button> <button class="button button-secondary product-toggle" type="button" data-product-id="'+esc(item.id)+'">'+(item.is_active?'Скрыть':'Показать')+'</button></td></tr>'));
+}
+function renderOrdersAdmin(){
+  const labels={new:"Новая",processing:"В работе",completed:"Выполнена",cancelled:"Отменена"};
+  $("orders-admin-list").innerHTML=table(["№","Товар","Контакт","Комментарий","Создана","Статус"],contentOrders.map(item=>{
+    const options=Object.entries(labels).map(([value,label])=>'<option value="'+value+'"'+(item.status===value?' selected':'')+'>'+label+'</option>').join("");
+    const handle=String(item.telegram_username||"").replace(/^@/,"");
+    return '<tr><td>#'+esc(item.id)+'</td><td>'+esc(item.product_title)+'</td><td><a href="https://t.me/'+encodeURIComponent(handle)+'" target="_blank" rel="noopener">@'+esc(handle)+'</a></td><td>'+esc(item.note||"—")+'</td><td>'+esc(date(item.created_at))+'</td><td><select class="order-status" data-order-id="'+esc(item.id)+'">'+options+'</select></td></tr>';
+  }));
 }
 function renderArticleAdmin(){
   $("article-admin-list").innerHTML=table(["Статья","Категория","Статус","Действие"],contentArticles.map(item=>{
@@ -159,6 +170,15 @@ $("article-admin-list").addEventListener("click",async event=>{
   try{await request("/api/content/admin/articles/"+id+(publish?"/publish":"/archive"),{method:"POST"});toast(publish?"Статья опубликована.":"Статья перемещена в архив.");await loadContentAdmin();}
   catch(error){toast(error.message,"error");button.disabled=false;}
 });
+
+$("orders-admin-list").addEventListener("change",async event=>{
+  const select=event.target.closest(".order-status");if(!select)return;
+  const order=contentOrders.find(item=>String(item.id)===select.dataset.orderId);if(!order)return;
+  const previous=order.status;select.disabled=true;
+  try{await request("/api/content/admin/orders/"+order.id,{method:"PATCH",body:JSON.stringify({status:select.value})});toast("Статус заявки обновлён.");await loadContentAdmin();}
+  catch(error){select.value=previous;toast(error.message,"error");select.disabled=false;}
+});
+$("orders-refresh").addEventListener("click",loadContentAdmin);
 
 async function init(){try{const me=await request("/api/me");if(me.authenticated){panelPermissions=me.permissions||{};applyPanelPermissions(panelPermissions);$("login-view").hidden=true;$("dashboard").hidden=false;await loadDashboard();startAutoRefresh();return;}const cfg=await request("/api/config");if(!cfg.bot_username){$("login-widget").innerHTML='<p class="notice">Вход пока не настроен. Проверьте PANEL_BOT_USERNAME и домен Telegram Login в BotFather.</p>';return;}const s=document.createElement("script");s.async=true;s.src="https://telegram.org/js/telegram-widget.js?22";s.dataset.telegramLogin=cfg.bot_username;s.dataset.size="large";s.dataset.radius="8";s.dataset.userpic="false";s.dataset.onauth="onTelegramAuth(user)";$("login-widget").replaceChildren(s);}catch(e){$("login-widget").innerHTML='<p class="notice">Не удалось загрузить авторизацию. Обновите страницу через минуту.</p>';$("message").textContent=e.message;}}
 $("logout").addEventListener("click",async()=>{try{stopAutoRefresh();await request("/api/logout",{method:"POST"});location.reload();}catch(e){$("dashboard-error").textContent=e.message;}});

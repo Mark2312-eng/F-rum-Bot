@@ -206,3 +206,7 @@ tbody tr:hover{background:#20253b}
 .content-admin-form button{justify-self:start}
 #product-admin-list small,#article-admin-list small{display:block;color:var(--muted);margin-top:4px;font-size:10px}
 @media(max-width:620px){.content-admin-form{grid-template-columns:1fr}.content-admin-form .wide{grid-column:auto}}
+
+#orders-admin-list select{min-width:130px;max-width:100%;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--text)}
+#orders-admin-list a{color:var(--accent);text-decoration:none}
+#orders-admin-list a:hover{text-decoration:underline}

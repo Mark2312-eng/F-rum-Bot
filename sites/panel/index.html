@@ -48,7 +48,7 @@
         <div class="nav-group"><span>👥 Персонал</span><a href="#people" data-panel-section="people" data-panel-permission="owner">Роли групп</a><a href="#system-staff" data-panel-section="system-staff" data-panel-permission="owner">Команда</a><a href="#staff-applications" data-panel-section="staff-applications" data-panel-permission="owner">Заявки</a></div>
         <div class="nav-group"><span>🎓 Проверки</span><a href="#tests" data-panel-section="tests" data-panel-permission="testing_review|testing_manage|staff_view">Тесты</a><a href="#results" data-panel-section="results" data-panel-permission="testing_review|testing_manage|staff_view">Результаты</a></div>
         <div class="nav-group"><span>💬 Связь</span><a href="#support" data-panel-section="support" data-panel-permission="support">Поддержка</a></div>
-        <div class="nav-group"><span>📚 Контент</span><a href="#store-admin" data-panel-section="store-admin" data-panel-permission="owner">Магазин</a><a href="#articles-admin" data-panel-section="articles-admin" data-panel-permission="owner">Статьи</a></div>
+        <div class="nav-group"><span>📚 Контент</span><a href="#store-admin" data-panel-section="store-admin" data-panel-permission="owner">Магазин</a><a href="#orders-admin" data-panel-section="orders-admin" data-panel-permission="owner">Заявки</a><a href="#articles-admin" data-panel-section="articles-admin" data-panel-permission="owner">Статьи</a></div>
       </nav>
       <div id="overview" class="section-label"><span>01 / СВОДКА</span><span id="updated-at">Загрузка данных…</span></div>
       <div id="stats" class="stats" aria-live="polite"></div>
@@ -107,6 +107,10 @@
           <button class="button button-primary" type="submit">Сохранить черновик</button>
         </form>
         <div id="article-admin-list"><p class="empty">Загрузка статей…</p></div>
+      </section>
+      <section id="orders-admin" class="block">
+        <div class="block-head"><div><span class="section-index">05.3</span><h2>Заявки магазина</h2><p>Новые обращения, контакты покупателей и обработка статусов</p></div><button id="orders-refresh" class="button button-secondary" type="button">Обновить</button></div>
+        <div id="orders-admin-list"><p class="empty">Загрузка заявок…</p></div>
       </section>
       <p id="dashboard-error" class="message" role="status" aria-live="polite"></p>
     </section>

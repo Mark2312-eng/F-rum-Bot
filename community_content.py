@@ -15,6 +15,9 @@ from database import database
 MAX_TITLE = 120
 MAX_DESCRIPTION = 6000
 MAX_ARTICLE_BODY = 30000
+MAX_ORDER_NOTE = 1000
+TELEGRAM_HANDLE_RE = re.compile(r"^[A-Za-z0-9_]{5,32}$")
+ORDER_STATUSES = {"new", "processing", "completed", "cancelled"}
 SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{1,79}$")
 
 
@@ -122,6 +125,20 @@ async def ensure_community_content_schema() -> None:
         );
         CREATE INDEX IF NOT EXISTS zentrix_articles_public_idx
             ON zentrix_articles(status, published_at DESC);
+        CREATE TABLE IF NOT EXISTS zentrix_orders (
+            id BIGSERIAL PRIMARY KEY,
+            product_id BIGINT NOT NULL REFERENCES zentrix_products(id) ON DELETE RESTRICT,
+            product_title TEXT NOT NULL CHECK (char_length(product_title) BETWEEN 1 AND 120),
+            telegram_username TEXT NOT NULL CHECK (char_length(telegram_username) BETWEEN 6 AND 33),
+            note TEXT NOT NULL DEFAULT '' CHECK (char_length(note) <= 1000),
+            status TEXT NOT NULL DEFAULT 'new' CHECK (status IN ('new','processing','completed','cancelled')),
+            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+        CREATE INDEX IF NOT EXISTS zentrix_orders_status_idx
+            ON zentrix_orders(status, created_at DESC);
+        CREATE INDEX IF NOT EXISTS zentrix_orders_contact_idx
+            ON zentrix_orders(telegram_username, created_at DESC);
     """)
 
 
@@ -367,8 +384,105 @@ def register_content_routes(app: web.Application) -> None:
     app.router.add_get("/api/content/admin/products", admin_products_list)
     app.router.add_post("/api/content/admin/products", admin_product_create)
     app.router.add_patch("/api/content/admin/products/{product_id:[0-9]+}", admin_product_update)
+    app.router.add_post("/api/content/orders", public_order_create)
+    app.router.add_get("/api/content/admin/orders", admin_orders_list)
+    app.router.add_patch("/api/content/admin/orders/{order_id:[0-9]+}", admin_order_update)
     app.router.add_get("/api/content/admin/articles", admin_articles_list)
     app.router.add_post("/api/content/admin/articles", admin_article_create)
     app.router.add_patch("/api/content/admin/articles/{article_id:[0-9]+}", admin_article_update)
     app.router.add_post("/api/content/admin/articles/{article_id:[0-9]+}/publish", admin_article_publish)
     app.router.add_post("/api/content/admin/articles/{article_id:[0-9]+}/archive", admin_article_archive)
+
+
+def _telegram_handle(value: object) -> str:
+    handle = _text(value, 33, required=True).lstrip("@")
+    if not TELEGRAM_HANDLE_RE.fullmatch(handle):
+        raise ValueError("Укажите корректный Telegram username (5–32 символа: латиница, цифры и _).")
+    return "@" + handle.lower()
+
+
+async def public_order_create(request: web.Request) -> web.Response:
+    expected_origin = os.getenv(
+        "PUBLIC_SITE_ORIGIN", "https://f-rum-bot-info.onrender.com"
+    ).strip().rstrip("/")
+    origin = request.headers.get("Origin", "").strip().rstrip("/")
+    if not expected_origin or origin != expected_origin:
+        raise web.HTTPForbidden(text="Заявки принимаются только с официального сайта ZENTRIX.")
+    try:
+        data = await request.json()
+        if not isinstance(data, dict):
+            raise ValueError("Некорректные данные заявки.")
+        product_id = int(data.get("product_id", 0))
+        if product_id <= 0:
+            raise ValueError("Товар не найден.")
+        telegram_username = _telegram_handle(data.get("telegram_username"))
+        note = _text(data.get("note", ""), MAX_ORDER_NOTE)
+    except (ValueError, TypeError) as exc:
+        return _json_error(str(exc))
+    pool = database._require_pool()
+    product = await pool.fetchrow(
+        "SELECT id,title FROM zentrix_products WHERE id=$1 AND is_active=TRUE",
+        product_id,
+    )
+    if product is None:
+        raise web.HTTPNotFound(text="Предложение больше недоступно.")
+    recent = await pool.fetchval(
+        """SELECT COUNT(*) FROM zentrix_orders
+           WHERE telegram_username=$1
+             AND created_at > NOW() - INTERVAL '15 minutes'""",
+        telegram_username,
+    )
+    if recent >= 3:
+        return _json_error("Слишком много заявок за короткое время. Попробуйте позже.", 429)
+    row = await pool.fetchrow(
+        """INSERT INTO zentrix_orders(product_id,product_title,telegram_username,note)
+           VALUES($1,$2,$3,$4) RETURNING id,status,created_at""",
+        product_id, product["title"], telegram_username, note,
+    )
+    return web.json_response({
+        "order": {
+            "id": row["id"],
+            "status": row["status"],
+            "created_at": row["created_at"].isoformat(),
+        },
+        "message": "Заявка принята. Сотрудник проекта свяжется с вами в Telegram.",
+    }, status=201)
+
+
+async def admin_orders_list(request: web.Request) -> web.Response:
+    _admin_user(request)
+    pool = database._require_pool()
+    rows = await pool.fetch(
+        """SELECT id,product_id,product_title,telegram_username,note,status,created_at,updated_at
+           FROM zentrix_orders ORDER BY created_at DESC LIMIT 500"""
+    )
+    return web.json_response({"orders": [
+        {**dict(row), "created_at": row["created_at"].isoformat(),
+         "updated_at": row["updated_at"].isoformat()}
+        for row in rows
+    ]})
+
+
+async def admin_order_update(request: web.Request) -> web.Response:
+    _admin_user(request)
+    try:
+        order_id = int(request.match_info["order_id"])
+        data = await request.json()
+        if order_id <= 0 or not isinstance(data, dict):
+            raise ValueError("Некорректные данные.")
+        status = _text(data.get("status"), 20, required=True)
+        if status not in ORDER_STATUSES:
+            raise ValueError("Недопустимый статус заявки.")
+    except (ValueError, TypeError) as exc:
+        return _json_error(str(exc))
+    pool = database._require_pool()
+    row = await pool.fetchrow(
+        """UPDATE zentrix_orders SET status=$2,updated_at=NOW()
+           WHERE id=$1 RETURNING id,status,updated_at""",
+        order_id, status,
+    )
+    if row is None:
+        raise web.HTTPNotFound(text="Заявка не найдена.")
+    result = dict(row)
+    result["updated_at"] = row["updated_at"].isoformat()
+    return web.json_response({"order": result})

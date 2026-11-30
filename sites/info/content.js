@@ -20,6 +20,31 @@
         if(product.category)body.append(el("div","content-meta",product.category.toUpperCase()));
         body.append(el("h2","",product.title),el("p","",product.description||"Описание скоро появится."));
         if(product.price_label)body.append(el("div","content-price",product.price_label));
+        const orderButton=el("button","content-order-button","Оставить заявку");
+        orderButton.type="button";
+        const orderForm=el("form","content-order-form");
+        orderForm.hidden=true;
+        const contactLabel=el("label","","Ваш Telegram username");
+        const contact=document.createElement("input");contact.name="telegram_username";contact.placeholder="@username";contact.autocomplete="off";contact.required=true;contact.maxLength=33;contact.pattern="@?[A-Za-z0-9_]{5,32}";
+        contactLabel.append(contact);
+        const noteLabel=el("label","","Комментарий (необязательно)");
+        const note=document.createElement("textarea");note.name="note";note.rows=3;note.maxLength=1000;note.placeholder="Уточните детали заявки";
+        noteLabel.append(note);
+        const consent=el("p","content-order-note","Оплата на сайте не принимается. Username используется только для связи по этой заявке.");
+        const submit=el("button","content-order-submit","Отправить заявку");submit.type="submit";
+        const feedback=el("p","content-order-feedback","");feedback.setAttribute("role","status");feedback.setAttribute("aria-live","polite");
+        orderForm.append(contactLabel,noteLabel,consent,submit,feedback);
+        orderButton.addEventListener("click",()=>{orderForm.hidden=!orderForm.hidden;if(!orderForm.hidden)contact.focus();});
+        orderForm.addEventListener("submit",async event=>{
+          event.preventDefault();submit.disabled=true;feedback.textContent="Отправляем заявку…";
+          try{
+            const response=await fetch(API+"/api/content/orders",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({product_id:product.id,telegram_username:contact.value.trim(),note:note.value.trim()})});
+            const result=await response.json().catch(()=>({}));
+            if(!response.ok)throw new Error(result.error||"Не удалось отправить заявку.");
+            orderForm.replaceChildren(el("p","content-order-success","Заявка №"+result.order.id+" принята. Мы свяжемся с вами в Telegram."));
+          }catch(error){feedback.textContent=error.message||"Ошибка отправки.";submit.disabled=false;}
+        });
+        body.append(orderButton,orderForm);
         card.append(body);return card;
       }));
     } catch(error){empty(error.message||"Ошибка загрузки каталога.",true);}
