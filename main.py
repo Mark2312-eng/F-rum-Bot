@@ -2097,8 +2097,6 @@ async def main() -> None:
             BotCommand(command="editcmd", description="Изменить порог команды"),
             BotCommand(command="cmdperms", description="Показать права команд"),
             BotCommand(command="rolelog", description="История изменений ролей"),
-            BotCommand(command="rolelist", description="Список ролей группы"),
-            BotCommand(command="giverole", description="Назначить роль участнику"),
             BotCommand(command="gm", description="Управление иммунитетом"),
             BotCommand(command="warn", description="Выдать предупреждение"),
             BotCommand(command="warns", description="Проверить предупреждения"),
