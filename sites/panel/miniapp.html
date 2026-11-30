@@ -4,26 +4,46 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#0b0d14">
-  <meta name="description" content="Закрытая ZENTRIX Mini App для команды проекта.">
+  <meta name="description" content="ZENTRIX — магазин, статьи и сервисы сообщества.">
   <title>ZENTRIX · Mini App</title>
   <link rel="stylesheet" href="style.css">
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <style>
-    body{min-height:100dvh;display:grid;place-items:center;padding:24px}
-    .mini-shell{width:min(100%,460px);padding:30px;border:1px solid var(--line);border-radius:22px;background:rgba(17,21,34,.94);box-shadow:0 24px 80px #0006;text-align:center}
-    .mini-mark{width:58px;height:58px;margin:0 auto 18px;display:grid;place-items:center;border-radius:18px;background:linear-gradient(145deg,#8d7cff,#3f6fba);font-size:28px;font-weight:800}
-    .mini-shell h1{margin:0 0 8px;font-size:25px}.mini-shell p{color:var(--muted);line-height:1.6}
-    .mini-status{margin-top:22px;padding:13px;border-radius:12px;background:var(--panel2);font-size:13px}
-    .mini-status.error{color:var(--danger)}.mini-spinner{display:inline-block;width:14px;height:14px;border:2px solid #ffffff40;border-top-color:var(--green2);border-radius:50%;animation:spin .8s linear infinite;vertical-align:-2px;margin-right:8px}
-    @keyframes spin{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.mini-spinner{animation:none}}
+    body{min-height:100dvh;padding:18px 14px 40px}
+    .mini-wrap{width:min(100%,760px);margin:0 auto}
+    .mini-head{display:flex;align-items:center;justify-content:space-between;padding:12px 2px 24px}
+    .mini-brand{display:flex;align-items:center;gap:11px;font-weight:800;letter-spacing:.04em}
+    .mini-mark{width:38px;height:38px;display:grid;place-items:center;border-radius:12px;background:linear-gradient(145deg,#8d7cff,#3f6fba);font-size:20px}
+    .mini-tag{font-size:10px;letter-spacing:.14em;color:var(--muted)}
+    .mini-hero{padding:26px;border:1px solid var(--line);border-radius:22px;background:linear-gradient(140deg,#1b1c32,#111827 65%);margin-bottom:18px}
+    .mini-hero .eyebrow{color:#b7aaff;font-size:11px;letter-spacing:.16em;font-weight:800}
+    .mini-hero h1{font-size:clamp(26px,7vw,40px);line-height:1.08;margin:12px 0}
+    .mini-hero p{color:var(--muted);line-height:1.6;max-width:560px;margin:0}
+    .mini-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+    .mini-card{min-height:150px;padding:18px;text-align:left;border:1px solid var(--line);border-radius:17px;background:var(--panel);color:var(--text);text-decoration:none;display:flex;flex-direction:column;justify-content:space-between;transition:transform .18s,border-color .18s}
+    .mini-card:active{transform:scale(.985)}.mini-card:hover{border-color:#7164c9}
+    .mini-icon{font-size:24px}.mini-card b{font-size:16px}.mini-card small{display:block;color:var(--muted);line-height:1.45;margin-top:5px}
+    .mini-staff{display:none;margin-top:16px;padding:16px;border:1px solid #6e61c7;border-radius:16px;background:#211d3b}
+    .mini-staff.visible{display:flex;align-items:center;justify-content:space-between;gap:12px}
+    .mini-staff p{margin:4px 0 0;color:var(--muted);font-size:12px}
+    .mini-staff a{white-space:nowrap;text-decoration:none;background:#8978ed;color:white;padding:11px 14px;border-radius:10px;font-size:13px;font-weight:800}
+    .mini-note{margin:18px 2px 0;color:var(--muted);font-size:11px;line-height:1.5;text-align:center}
+    @media(max-width:420px){.mini-grid{grid-template-columns:1fr}.mini-card{min-height:125px}.mini-staff.visible{align-items:flex-start;flex-direction:column}}
+    @media(prefers-reduced-motion:reduce){.mini-card{transition:none}}
   </style>
 </head>
 <body>
-  <main class="mini-shell">
-    <div class="mini-mark">Z</div>
-    <h1>ZENTRIX Mini App</h1>
-    <p>Закрытый центр управления проектом. Доступ предоставляется только директору и сотрудникам с назначенными полномочиями.</p>
-    <div id="status" class="mini-status" role="status" aria-live="polite"><span class="mini-spinner"></span>Проверяем запуск Telegram…</div>
+  <main class="mini-wrap">
+    <header class="mini-head"><div class="mini-brand"><span class="mini-mark">Z</span><span>ZENTRIX</span></div><span class="mini-tag">COMMUNITY PLATFORM</span></header>
+    <section class="mini-hero"><div class="eyebrow">УПРАВЛЯЙ · ЗАЩИЩАЙ · РАЗВИВАЙ</div><h1>Всё сообщество<br>в одном месте.</h1><p>Магазин, полезные материалы и сервисы ZENTRIX. Внутренние инструменты команды доступны только сотрудникам с назначенными правами.</p></section>
+    <section class="mini-grid" aria-label="Разделы ZENTRIX">
+      <a class="mini-card" href="https://f-rum-bot-info.onrender.com/store"><span class="mini-icon">▣</span><span><b>Магазин</b><small>Каталог товаров, услуг и предложений.</small></span></a>
+      <a class="mini-card" href="https://f-rum-bot-info.onrender.com/articles"><span class="mini-icon">▤</span><span><b>Статьи</b><small>Новости, инструкции и материалы проекта.</small></span></a>
+      <a class="mini-card" href="https://f-rum-bot-info.onrender.com/#support"><span class="mini-icon">◌</span><span><b>Поддержка</b><small>Задать вопрос команде проекта.</small></span></a>
+      <a class="mini-card" href="https://f-rum-bot-info.onrender.com/#community"><span class="mini-icon">◇</span><span><b>Сообщество</b><small>Информация о проекте и его возможностях.</small></span></a>
+    </section>
+    <section id="staff-entry" class="mini-staff" aria-live="polite"><div><b>Панель сотрудника</b><p>Для вашего аккаунта подтверждены служебные права.</p></div><a href="/index.html">Открыть ↗</a></section>
+    <p id="status" class="mini-note" role="status" aria-live="polite">Публичные разделы доступны всем. Служебные инструменты скрыты от обычных пользователей.</p>
   </main>
   <script src="miniapp.js"></script>
 </body>
