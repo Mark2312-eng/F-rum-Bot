@@ -47,6 +47,22 @@ async def ensure_staff_applications_schema() -> None:
         ALTER TABLE staff_applications
             ADD COLUMN IF NOT EXISTS application_text TEXT NOT NULL
             DEFAULT 'Заявка перенесена из предыдущей версии формы.';
+        -- Older installations may still have a required legacy "experience"
+        -- column. The current /apply form stores the full application in
+        -- application_text, so keep legacy rows compatible without requiring
+        -- a second field from users.
+        DO $
+        BEGIN
+            IF EXISTS (
+                SELECT 1 FROM information_schema.columns
+                WHERE table_name = 'staff_applications'
+                  AND column_name = 'experience'
+            ) THEN
+                UPDATE staff_applications SET experience = '' WHERE experience IS NULL;
+                ALTER TABLE staff_applications ALTER COLUMN experience SET DEFAULT '';
+            END IF;
+        END
+        $;
         CREATE INDEX IF NOT EXISTS staff_applications_pending_idx
             ON staff_applications (created_at DESC) WHERE status = 'pending';
         CREATE UNIQUE INDEX IF NOT EXISTS staff_applications_one_open_per_user_idx
