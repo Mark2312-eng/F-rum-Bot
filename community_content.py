@@ -398,7 +398,7 @@ def _telegram_handle(value: object) -> str:
     handle = _text(value, 33, required=True).lstrip("@")
     if not TELEGRAM_HANDLE_RE.fullmatch(handle):
         raise ValueError("Укажите корректный Telegram username (5–32 символа: латиница, цифры и _).")
-    return "@" + handle
+    return "@" + handle.lower()
 
 
 async def public_order_create(request: web.Request) -> web.Response:
